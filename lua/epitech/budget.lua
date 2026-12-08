@@ -32,7 +32,7 @@ function M.function_chunks(fn, options)
 
   -- C-F5: Banana counts a variadic `...` as a parameter (measured, §10 of
   -- CLAUDE.md), so the meter does too.
-  local args = #fn.params + (fn.variadic and 1 or 0)
+  local args = #fn.params + (fn.kr_params or 0) + (fn.variadic and 1 or 0)
   local args_hl = args > options.max_args and "EpitechBudgetOver" or "EpitechBudgetOk"
 
   return {

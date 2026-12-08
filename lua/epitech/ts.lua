@@ -116,12 +116,16 @@ function M.describe(node, source)
   end
 
   local param_list = declarator:field("parameters")[1]
-  local params, variadic = {}, false
+  local params, variadic, kr_params = {}, false, 0
   for child in param_list:iter_children() do
     if child:type() == "parameter_declaration" and not M.is_void_param(child, source) then
       params[#params + 1] = child
     elseif child:type() == "variadic_parameter" then
       variadic = true
+    elseif child:type() == "identifier" then
+      -- An old-style definition, int f(a, b) int a; int b; {…}: its
+      -- parameters are only names here.
+      kr_params = kr_params + 1
     end
   end
 
@@ -132,6 +136,7 @@ function M.describe(node, source)
     node = node,
     is_static = M.has_storage_class(node, source, "static"),
     params = params,
+    kr_params = kr_params,
     variadic = variadic,
     param_list = param_list,
     declarator = declarator,

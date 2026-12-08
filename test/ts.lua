@@ -63,6 +63,13 @@ end, ts.collect_functions(ts.parse_string(pointers), pointers)), {
   { "pick", 2, "pick", 0 }, { "wrapped", 0, "wrapped", 5 },
 }, "function pointer return and parenthesized name")
 
+-- An old-style definition's parameters count for C-F5.
+local kr = table.concat(vim.fn.readfile(plugin .. "/vscode/test/fixtures/kr.c"), "\n")
+local kr_fn = ts.collect_functions(ts.parse_string(kr), kr)[1]
+h.assert_equal({ #kr_fn.params, kr_fn.kr_params }, { 0, 5 }, "K&R parameters")
+h.assert_equal(require("epitech.budget").function_chunks(kr_fn, require("epitech.config").options.budget)[3],
+  { "5/4 args", "EpitechBudgetOver" }, "K&R parameters in the meter")
+
 -- project_functions() covers tracked .c files.
 local root, cleanup = h.temp_project({
   ["src/a.c"] = { "static int helper(void)", "{", "    return 1;", "}", "", "int run(void)", "{",

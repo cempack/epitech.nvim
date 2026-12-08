@@ -18,7 +18,7 @@ function functionChunks(fn, options = DEFAULTS) {
   } else if (fn.bodyLines >= options.warn_lines) {
     lines = "near";
   }
-  const args = fn.params.length + (fn.variadic ? 1 : 0);
+  const args = fn.params.length + (fn.krParams || 0) + (fn.variadic ? 1 : 0);
   return [
     { text: `${fn.bodyLines}/${options.max_lines} lines`, level: lines },
     { text: " · ", level: "ok" },

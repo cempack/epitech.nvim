@@ -59,8 +59,9 @@ test("Banana runs through epiclang with the project's flags", async () => {
 
 test("budgets and depths match the plugin's", { skip: !hasNvim && "needs nvim" }, async () => {
   await parser.init();
-  for (const fixture of ["budget/functions.c", "ts/functions.c"]) {
-    const file = path.join(repo, "test", "fixtures", fixture);
+  for (const fixture of ["test/fixtures/budget/functions.c", "test/fixtures/ts/functions.c",
+    "vscode/test/fixtures/fn_pointers.c", "vscode/test/fixtures/kr.c"]) {
+    const file = path.join(repo, fixture);
     const source = fs.readFileSync(file, "utf8");
     const expected = lua(`require("epitech").setup()
       local budget, ts = require("epitech.budget"), require("epitech.ts")

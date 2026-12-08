@@ -63,11 +63,16 @@ function describe(node) {
   const paramList = field(declarator, "parameters");
   const params = [];
   let variadic = false;
+  let krParams = 0;
   for (const child of paramList.children) {
     if (child.type === "parameter_declaration" && !isVoidParam(child)) {
       params.push(child);
     } else if (child.type === "variadic_parameter") {
       variadic = true;
+    } else if (child.type === "identifier") {
+      // An old-style definition, int f(a, b) int a; int b; {…}: its
+      // parameters are only names here.
+      krParams++;
     }
   }
   return {
@@ -75,6 +80,7 @@ function describe(node) {
     node,
     isStatic: hasStorageClass(node, "static"),
     params,
+    krParams,
     variadic,
     paramList,
     declarator,
