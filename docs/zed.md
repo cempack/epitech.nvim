@@ -13,8 +13,7 @@ curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/zed/insta
 The script installs the extension and sets Zed up for it: Epitech formatting
 for C, `.h` files treated as C, inlay hints on, `epitech` in the command
 palette. It keeps the settings you
-already have (and a `settings.json.bak`; a symlinked `settings.json` stays a
-symlink, the file behind it is the one written), adds the Epitech tasks to Zed's
+already have (and a `settings.json.bak`), adds the Epitech tasks to Zed's
 task picker and sets up the daily update. Then restart Zed. Works on Linux
 and macOS; the daily update needs a systemd user session (Arch, Ubuntu…), and
 elsewhere, macOS included, you run `epitech-zed update`.
@@ -55,8 +54,7 @@ shortcuts. Each task runs in Zed's terminal and asks what it needs:
 | **epitech: update the extension** | | right now instead of waiting for the daily update |
 
 `alt-e e` opens the whole list. The installer offers these shortcuts (in
-`keymap.json`, replacing only its own `alt-e` keys: a key you bound to your
-own task is kept); say no and the tasks are
+`keymap.json`, replacing only its own `alt-e` keys); say no and the tasks are
 still in the task picker.
 
 The same tools work from any terminal: `epitech-zed new-project`, `epitech-zed check`…

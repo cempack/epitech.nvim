@@ -110,8 +110,7 @@ later`). Every report also has **Explain** in the same menu.
   names), grouped by rule. **Untrack Compiled and Temporary Files** fixes
   C-O1.
 - **Ignore the Rules in This File / Project** silences a file you didn't
-  write (formatting and fixes still work); the project check leaves it out
-  too, and skips the Makefiles when `epitech.makefile.enabled` is off.
+  write (formatting and fixes still work).
 - **Get Started** walks through all of it.
 
 ## Requirements

@@ -54,22 +54,14 @@ function parse(stderr, file, root) {
   return result;
 }
 
-const DEFAULT_ARGS = ["-x", "c", "-fsyntax-only"];
-
-// The epitech.diagnostics.args setting when it's an array of strings, else
-// the default: a hand-edited settings.json can hold anything.
-function checkerArgs(args) {
-  return Array.isArray(args) && args.every((arg) => typeof arg === "string") ? args : DEFAULT_ARGS;
-}
-
 // Runs the checker on file; resolves to its entries, or rejects with an
 // error whose code is "ENOENT" when the checker isn't installed. Returns
-// { promise, kill }. It never throws: whatever goes wrong rejects the promise.
+// { promise, kill }.
 function run(file, options = {}) {
+  const root = options.root || project.root(file);
+  const args = (options.args || ["-x", "c", "-fsyntax-only"]).concat(project.includeFlags(root, file), [file]);
   let child;
   const promise = new Promise((resolvePromise, reject) => {
-    const root = options.root || project.root(file);
-    const args = checkerArgs(options.args).concat(project.includeFlags(root, file), [file]);
     let stderr = "";
     child = spawn(options.cmd || "epiclang", args, { cwd: root });
     child.stderr.on("data", (chunk) => {
@@ -88,4 +80,4 @@ function run(file, options = {}) {
   return { promise, kill: () => child && child.kill() };
 }
 
-module.exports = { parse, run, checkerArgs };
+module.exports = { parse, run };

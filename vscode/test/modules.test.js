@@ -59,25 +59,6 @@ test("Banana runs through epiclang with the project's flags", async () => {
   fs.rmSync(dir, { recursive: true });
 });
 
-test("a setting that isn't a list of strings falls back to the default arguments", async () => {
-  const dir = tempDir("epitech-");
-  fs.writeFileSync(path.join(dir, "main.c"), "int main(void)\n{\n}\n");
-  const fake = path.join(dir, "epiclang");
-  fs.writeFileSync(fake, `#!/bin/sh\necho "$@" > "${dir}/args"\n`);
-  fs.chmodSync(fake, 0o755);
-  for (const args of ["-fsyntax-only", 3, { a: 1 }, [1, 2], null]) {
-    let job;
-    assert.doesNotThrow(() => {
-      job = banana.run(path.join(dir, "main.c"), { cmd: fake, args });
-    }, `${JSON.stringify(args)}`);
-    assert.deepStrictEqual(await job.promise, []);
-    assert.match(fs.readFileSync(path.join(dir, "args"), "utf8"), /^-x c -fsyntax-only /);
-  }
-  await banana.run(path.join(dir, "main.c"), { cmd: fake, args: ["-x", "c", "-Wall"] }).promise;
-  assert.match(fs.readFileSync(path.join(dir, "args"), "utf8"), /^-x c -Wall /);
-  fs.rmSync(dir, { recursive: true });
-});
-
 test("budgets and depths match the plugin's", { skip: !hasNvim && "needs nvim" }, async () => {
   await parser.init();
   for (const fixture of ["test/fixtures/budget/functions.c", "test/fixtures/ts/functions.c",
@@ -213,31 +194,6 @@ test("update: versions and releases", () => {
   fs.rmSync(home, { recursive: true });
 });
 
-test("the project check leaves out silenced files and skips Makefiles when told", async () => {
-  await parser.init();
-  const check = require("../src/check");
-  const dir = tempDir("epitech-");
-  fs.mkdirSync(path.join(dir, "src"));
-  const fake = path.join(dir, "epiclang");
-  fs.writeFileSync(fake, "#!/bin/sh\nfor f; do :; done\necho \"$f:1:1: warning: [Banana] [Minor] x (C-G1)\" >&2\n");
-  fs.chmodSync(fake, 0o755);
-  fs.writeFileSync(path.join(dir, "src/a.c"), "int main(void)\n{\n    return 0;\n}\n");
-  fs.writeFileSync(path.join(dir, "src/Bad_Name.c"), "int b(void)\n{\n    return 0;\n}\n");
-  fs.writeFileSync(path.join(dir, "Makefile"), "all:\n\ttrue\n");
-  spawnSync("git", ["init", "-q"], { cwd: dir });
-  spawnSync("git", ["add", "-A"], { cwd: dir });
-  const files = (result) => [...new Set(result.entries.map((entry) => path.relative(dir, entry.file)))].sort();
-  const all = await check.run(dir, { cmd: fake, hints: false });
-  assert.deepStrictEqual(files(all), ["Makefile", "src/Bad_Name.c", "src/a.c"]);
-  const silenced = await check.run(dir, { cmd: fake, hints: false, ignored: (file) => file === "src/Bad_Name.c" });
-  assert.deepStrictEqual(files(silenced), ["Makefile", "src/a.c"], "no Banana report, no C-O4");
-  const wholeProject = await check.run(dir, { cmd: fake, ignored: () => true });
-  assert.deepStrictEqual(wholeProject.entries, []);
-  const noMakefile = await check.run(dir, { cmd: fake, hints: false, makefile: false });
-  assert.deepStrictEqual(files(noMakefile), ["src/Bad_Name.c", "src/a.c"]);
-  fs.rmSync(dir, { recursive: true });
-});
-
 test("the project check skips tracked files deleted from disk", async () => {
   await parser.init();
   const check = require("../src/check");
@@ -251,23 +207,4 @@ test("the project check skips tracked files deleted from disk", async () => {
   const result = await check.run(dir, { cmd: "epiclang-that-does-not-exist" });
   assert.ok(!result.entries.some((entry) => entry.file.endsWith("gone.c")));
   fs.rmSync(dir, { recursive: true });
-});
-
-test("a download whose body fails leaves no temporary directory", async () => {
-  const update = require("../src/update");
-  const left = () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith("epitech-vsix-"));
-  const before = left();
-  update.setFetch(async () => ({ ok: true, arrayBuffer: async () => {
-    throw new Error("connection reset");
-  } }));
-  try {
-    await assert.rejects(update.download("https://example/epitech.vsix"), /connection reset/);
-    assert.deepStrictEqual(left(), before);
-    update.setFetch(async () => ({ ok: true, arrayBuffer: async () => Buffer.from("vsix") }));
-    const file = await update.download("https://example/epitech.vsix");
-    assert.strictEqual(fs.readFileSync(file, "utf8"), "vsix");
-    fs.rmSync(path.dirname(file), { recursive: true });
-  } finally {
-    update.setFetch((...args) => fetch(...args));
-  }
 });

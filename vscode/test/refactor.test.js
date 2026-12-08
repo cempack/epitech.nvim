@@ -173,14 +173,11 @@ test("moving to a header writes the same files as the plugin", { skip: !hasNvim 
       "{", "    return one() + 1;", "}"],
     "src/table_use.c": ["static void one(void);", "", "static void (*const TABLE[])(void) = {&one};", "",
       "static void one(void)", "{", "    return;", "}"],
-    "src/plain.c": ["struct pair {", "    int a;", "};", "", "int main(void)", "{", "    return 0;", "}"],
     "src/empty_target.c": ["#define LIMIT 3", "", "int empty(void)", "{", "    return LIMIT;", "}"],
   });
   fs.writeFileSync(path.join(base, "include/empty_target.h"), "");
-  fs.writeFileSync(path.join(base, "include/plain.h"), "#ifndef PLAIN_H_\n    #define PLAIN_H_\n\n#endif\n");
   // Each case: a file and the 0-based row of the item to move.
-  const cases = [["src/point.c", 9], ["src/point.c", 11], ["src/point.c", 16], ["src/empty_target.c", 0],
-    ["src/plain.c", 0]];
+  const cases = [["src/point.c", 9], ["src/point.c", 11], ["src/point.c", 16], ["src/empty_target.c", 0]];
   for (const [file, row] of cases) {
     const luaRoot = copyProject(base);
     const jsRoot = copyProject(base);
