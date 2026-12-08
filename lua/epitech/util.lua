@@ -104,7 +104,9 @@ function M.ensure_include(buf, name)
     vim.api.nvim_buf_set_lines(buf, last, last, false, { include })
     return true
   end
-  local at = require("epitech.header").existing_header(lines) == 1 and 6 or 0
+  -- After the 6-line header, wherever it starts (it may follow a blank line).
+  local start = require("epitech.header").existing_header(lines)
+  local at = start and start + 5 or 0
   local new = { include }
   if at > 0 then
     if lines[at + 1] == "" then

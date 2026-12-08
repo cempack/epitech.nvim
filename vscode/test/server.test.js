@@ -201,6 +201,20 @@ test("silences and restores warnings per file", async () => {
   await waitFor(() => (diagnostics.get(uriOf(file)) || []).length > 0, "back on");
 });
 
+test("a project check clears the files that came out clean", async () => {
+  const file = path.join(dir, "src", "closed.c");
+  fs.writeFileSync(file, "int closed(void)\n{\n    return 0;\n}\n");
+  spawnSync("git", ["add", "-A"], { cwd: dir });
+  await connection.sendRequest("workspace/executeCommand", { command: "epitech.checkProject",
+    arguments: [uriOf(file)] });
+  await waitFor(() => (diagnostics.get(uriOf(file)) || []).some((item) => item.source === "Banana"), "reported");
+  // Gone from the index: the next check has nothing to say about it.
+  spawnSync("git", ["rm", "-q", "--cached", "src/closed.c"], { cwd: dir });
+  await connection.sendRequest("workspace/executeCommand", { command: "epitech.checkProject",
+    arguments: [uriOf(file)] });
+  await waitFor(() => (diagnostics.get(uriOf(file)) || []).length === 0, "cleared");
+});
+
 test("Zed's copy of the snippets matches snippets/c.json", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
   assert.strictEqual(read("zed/snippets/c.json"), read("snippets/c.json"));

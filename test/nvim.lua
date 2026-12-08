@@ -265,4 +265,13 @@ assert_equal(
 local custom_guard_mapping = vim.fn.maparg("<leader>cG", "n", false, true)
 assert_equal(custom_guard_mapping.desc, "Custom guard mapping", "existing guard mapping")
 
+-- An #include goes after the header, even one that starts on line 2.
+local header_lines = { "/*", "** EPITECH PROJECT, 2026", "** demo", "** File description:", "** demo", "*/" }
+local late = vim.api.nvim_create_buf(true, false)
+vim.api.nvim_buf_set_lines(late, 0, -1, false, vim.list_extend(vim.list_extend({ "" }, header_lines),
+  { "int main(void)", "{", "    return 0;", "}" }))
+require("epitech.util").ensure_include(late, "demo.h")
+assert_equal(vim.api.nvim_buf_get_lines(late, 6, 10, false), { "*/", "", '#include "demo.h"', "" },
+  "include after a header starting on line 2")
+
 print("Epitech Neovim tests passed")

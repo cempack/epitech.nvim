@@ -696,6 +696,9 @@ async function newProject(uri, ldlibs) {
   await show(path.join(dir, "src", "main.c"));
 }
 
+// The files each project's last check published diagnostics for.
+const checkedFiles = new Map();
+
 async function checkProject(uri) {
   const root = project.root(fileOf(uri));
   if (!project.files(root, [])) {
@@ -722,6 +725,19 @@ async function checkProject(uri) {
     }
     byFile.get(found.file).push(found);
   }
+  // Files of the last check that came out clean lose its reports.
+  for (const file of checkedFiles.get(root) || []) {
+    if (!byFile.has(file)) {
+      const open = documents.get(uriOf(file));
+      if (open) {
+        entry(file).banana = [];
+        refreshHints(open);
+      } else {
+        connection.sendDiagnostics({ uri: uriOf(file), diagnostics: [] });
+      }
+    }
+  }
+  checkedFiles.set(root, new Set(byFile.keys()));
   for (const [file, list] of byFile) {
     const open = documents.get(uriOf(file));
     const lines = open ? linesOf(open.getText()) : (fs.existsSync(file) ? linesOf(fs.readFileSync(file, "utf8")) : []);

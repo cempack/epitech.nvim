@@ -182,6 +182,43 @@ test("the project check fills the sidebar by rule", async () => {
   assert.match(fake.registry.checkStatus.text, /major/);
 });
 
+test("a project check clears the files that came out clean", async () => {
+  const clean = fake.vscode.Uri.file(path.join(dir, "BadName.c"));
+  fake.registry.collectionApis.banana.set(clean, [new fake.vscode.Diagnostic(new fake.vscode.Range(0, 0, 0, 1),
+    "old report")]);
+  await fake.registry.commands["epitech.checkProject"]();
+  assert.strictEqual(fake.registry.collectionApis.banana.get(clean), undefined);
+});
+
+test("an #include goes right after a header, or after its blank line", () => {
+  const head = ["/*", "** EPITECH PROJECT, 2026", "** demo", "** File description:", "** demo", "*/"];
+  assert.strictEqual(extension.includeRow([...head, "int main(void)"]), 6);
+  assert.strictEqual(extension.includeRow([...head, "", "int main(void)"]), 7);
+  assert.strictEqual(extension.includeRow(["", ...head, "int main(void)"]), 7);
+});
+
+test("untrack stops when git rm --cached fails", async () => {
+  const repoDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-untrack-")));
+  const run = (...args) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repoDir });
+  fs.writeFileSync(path.join(repoDir, "main.o"), "a");
+  run("init", "-q");
+  run("add", "-A");
+  run("commit", "-q", "-m", "x");
+  // Staged content unlike both HEAD and the file: git rm --cached refuses.
+  fs.writeFileSync(path.join(repoDir, "main.o"), "b");
+  run("add", "main.o");
+  fs.writeFileSync(path.join(repoDir, "main.o"), "c");
+  const folders = fake.vscode.workspace.workspaceFolders;
+  fake.vscode.workspace.workspaceFolders = [{ uri: fake.vscode.Uri.file(repoDir) }];
+  fake.vscode.window.activeTextEditor = undefined;
+  fake.registry.messages = [];
+  await fake.registry.commands["epitech.untrack"]();
+  assert.strictEqual(fs.existsSync(path.join(repoDir, ".gitignore")), false, ".gitignore untouched");
+  assert.match(fake.registry.messages.pop().text, /git rm --cached failed/);
+  fake.vscode.workspace.workspaceFolders = folders;
+  fs.rmSync(repoDir, { recursive: true });
+});
+
 test("make targets become tasks", () => {
   fs.writeFileSync(path.join(dir, "Makefile"), "NAME = demo\n\nall:\n\ttrue\n\nre: fclean all\n\nfclean:\n\ttrue\n");
   const tasks = fake.registry.taskProviders.epitech.provideTasks();
@@ -313,4 +350,22 @@ test("the extension updates itself from the latest release", async () => {
   assert.strictEqual(executed.length, 0);
   assert.match(fake.registry.messages.pop().text, /up to date \(9.9.9\)/);
   fake.vscode.commands.executeCommand = execute;
+});
+
+// Last: it activates the extension again, without its parser.
+test("without the C parser, every command is still there", async () => {
+  const parser = require("../src/parser");
+  const init = parser.init;
+  parser.init = async () => {
+    throw new Error("no wasm");
+  };
+  fake.registry.commands = {};
+  await extension.activate({ subscriptions: [], globalState: fake.memento });
+  parser.init = init;
+  for (const { command } of require("../package.json").contributes.commands) {
+    assert.ok(fake.registry.commands[command], command);
+  }
+  fake.registry.messages = [];
+  await fake.registry.commands["epitech.checkProject"]();
+  assert.match(fake.registry.messages.pop().text, /the C parser didn't load \(no wasm\)/);
 });

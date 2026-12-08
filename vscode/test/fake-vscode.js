@@ -305,15 +305,23 @@ function create() {
             diagnostics.set(key, list);
           }
         };
-        return {
+        const uris = new Map();
+        registry.collectionApis = registry.collectionApis || {};
+        return registry.collectionApis[name] = {
           set(uri, list) {
             own.set(uri.toString(), list);
+            uris.set(uri.toString(), uri);
             all();
           },
           get: (uri) => own.get(uri.toString()),
           delete(uri) {
             own.delete(uri.toString());
             all();
+          },
+          forEach(callback) {
+            for (const [key, list] of [...own]) {
+              callback(uris.get(key), list);
+            }
           },
           dispose() {},
         };

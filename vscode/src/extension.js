@@ -437,8 +437,10 @@ function includeRow(lines) {
   if (last >= 0) {
     return last + 1;
   }
+  // The header is 6 lines: right after it, or after the blank line that
+  // follows it.
   const existing = header.existingHeader(lines);
-  return existing ? existing.start + 7 : 0;
+  return existing ? existing.start + 6 + (lines[existing.start + 6] === "" ? 1 : 0) : 0;
 }
 
 // How file includes headerFile: by name through a -I directory, else a path.
@@ -672,6 +674,15 @@ async function checkProject(tree, statusItem, diagnostics) {
     const document = vscode.workspace.textDocuments.find((doc) => doc.fileName === entry.file);
     byFile.get(entry.file).push(bananaDiagnostic(entry, document));
   }
+  // Files of the project that came out clean lose the reports an earlier
+  // run left on them.
+  const stale = [];
+  diagnostics.bananaCollection.forEach((uri) => {
+    if (uri.fsPath.startsWith(root + path.sep) && !byFile.has(uri.fsPath)) {
+      stale.push(uri);
+    }
+  });
+  stale.forEach((uri) => diagnostics.bananaCollection.delete(uri));
   for (const [file, list] of byFile) {
     diagnostics.bananaCollection.set(vscode.Uri.file(file), list);
   }
@@ -701,8 +712,18 @@ async function untrack() {
   if (choice !== "Untrack") {
     return;
   }
-  await new Promise((resolve) => spawn("git", ["rm", "--cached", "-q", "--", ...files], { cwd: root })
-    .on("close", resolve).on("error", resolve));
+  const removed = await new Promise((resolve) => {
+    let stderr = "";
+    const child = spawn("git", ["rm", "--cached", "-q", "--", ...files], { cwd: root });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("close", (code) => resolve({ code, stderr })).on("error", (error) => resolve({ code: -1, stderr: error.message }));
+  });
+  if (removed.code !== 0) {
+    vscode.window.showErrorMessage(`git rm --cached failed: ${removed.stderr.trim()}`);
+    return;
+  }
   const gitignore = path.join(root, ".gitignore");
   const lines = fs.existsSync(gitignore) ? fs.readFileSync(gitignore, "utf8").split("\n").filter(Boolean) : [];
   for (const file of files) {
@@ -1260,6 +1281,18 @@ async function activate(context) {
   } catch (error) {
     log(`The C parser didn't load: ${error.message}`);
     vscode.window.showErrorMessage(`Epitech: the C parser didn't load (${error.message})`);
+    // Every command still exists: updating is the way out, the others say
+    // why they can't run.
+    const working = {
+      "epitech.checkForUpdates": () => checkForUpdates(context, false),
+      "epitech.openWalkthrough": () => vscode.commands.executeCommand("workbench.action.openWalkthrough",
+        "cempack.epitech#epitech.start", false),
+    };
+    for (const { command } of require("../package.json").contributes.commands) {
+      context.subscriptions.push(vscode.commands.registerCommand(command, working[command] || (() =>
+        vscode.window.showErrorMessage(`Epitech: the C parser didn't load (${error.message}); try `
+          + "Epitech: Check for Updates"))));
+    }
     return;
   }
 
