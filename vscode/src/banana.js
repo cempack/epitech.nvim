@@ -10,6 +10,9 @@ const project = require("./project");
 const WITH_POS = /^(.*?):(\d+):(\d+): [A-Za-z]+: \[Banana\] \[([A-Za-z]+)\] (.*?) \((C-[A-Z]\d+)\)\s*$/;
 const NO_POS = /^(.*?): [A-Za-z]+: \[Banana\] \[([A-Za-z]+)\] (.*?) \((C-[A-Z]\d+)\)\s*$/;
 const LEVELS = new Set(["Fatal", "Major", "Minor", "Info"]);
+const DEFAULT_ARGS = ["-x", "c", "-fsyntax-only"];
+// A run longer than this is killed, and what it printed so far is used.
+const TIMEOUT = 120000;
 
 function resolve(file, root) {
   const absolute = path.normalize(path.isAbsolute(file) ? file : path.join(root, file));
@@ -55,25 +58,38 @@ function parse(stderr, file, root) {
 }
 
 // Runs the checker on file; resolves to its entries, or rejects with an
-// error whose code is "ENOENT" when the checker isn't installed. Returns
-// { promise, kill }.
+// error whose code is "ENOENT" when the checker isn't installed. A checker
+// still running after two minutes is killed and resolves with what it
+// printed (options.timeout overrides the limit, in ms). Returns { promise, kill }.
 function run(file, options = {}) {
-  const root = options.root || project.root(file);
-  const args = (options.args || ["-x", "c", "-fsyntax-only"]).concat(project.includeFlags(root, file), [file]);
   let child;
   const promise = new Promise((resolvePromise, reject) => {
+    const root = options.root || project.root(file);
+    // The setting is user input: anything but an array means the defaults.
+    const base = Array.isArray(options.args) ? options.args : DEFAULT_ARGS;
+    const args = base.concat(project.includeFlags(root, file), [file]);
     let stderr = "";
+    const finish = () => resolvePromise(parse(stderr, options.all ? undefined : file, root));
     child = spawn(options.cmd || "epiclang", args, { cwd: root });
+    const timer = setTimeout(() => {
+      child.kill();
+      finish();
+    }, options.timeout || TIMEOUT);
     child.stderr.on("data", (chunk) => {
       stderr += chunk;
     });
     child.stdout.resume();
-    child.on("error", reject);
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      // After the timer has resolved, these calls do nothing.
       if (signal) {
         reject(Object.assign(new Error("killed"), { code: "KILLED" }));
       } else {
-        resolvePromise(parse(stderr, options.all ? undefined : file, root));
+        finish();
       }
     });
   });

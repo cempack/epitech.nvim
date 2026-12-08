@@ -668,6 +668,7 @@ async function checkProject(tree, statusItem, diagnostics) {
     title: "Epitech check", cancellable: false }, (progress) => check.run(root, {
     cmd: settings.get("diagnostics.command"), args: settings.get("diagnostics.args"),
     hints: settings.get("hints.enabled"), hintOptions: hintOptions(),
+    ignored: (file) => ignored.ignored(root, file), makefile: settings.get("makefile.enabled"),
     progress: (done, total) => progress.report({ message: `${done}/${total} files`, increment: 100 / Math.max(total, 1) }),
   }));
   tree.show(root, result);

@@ -57,7 +57,7 @@ function usedElsewhere(projectRoot, file, names) {
     let stdout = "";
     let child;
     try {
-      child = spawn("git", args, { cwd: projectRoot });
+      child = spawn("git", args, { cwd: projectRoot, timeout: 30000 });
     } catch {
       resolve(undefined);
       return;

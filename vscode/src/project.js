@@ -106,7 +106,7 @@ function files(dir, pathspecs, options = {}) {
     args.push("--cached", "--others", "--exclude-standard");
   }
   args.push("--", ...(pathspecs || []));
-  const result = spawnSync("git", args, { cwd: dir, encoding: "utf8" });
+  const result = spawnSync("git", args, { cwd: dir, encoding: "utf8", timeout: 30000 });
   if (result.status !== 0) {
     return undefined;
   }

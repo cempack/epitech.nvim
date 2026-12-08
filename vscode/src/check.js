@@ -70,10 +70,13 @@ function title(entries) {
 }
 
 // Runs the check on the project at root. options: { cmd, args, hints
-// (true/false), hintOptions, limit, progress(done, total) }. Resolves to
+// (true/false), hintOptions, limit, progress(done, total), ignored(file)
+// (absolute path; true skips the file, as :EpitechIgnore does), makefile
+// (false skips the Makefile checks) }. Resolves to
 // { entries, counts, text, bananaMissing }.
 async function run(root, options = {}) {
-  const tracked = project.files(root, []) || [];
+  const ignored = options.ignored || (() => false);
+  const tracked = (project.files(root, []) || []).filter((file) => !ignored(path.join(root, file)));
   // A tracked file deleted from the working tree has nothing to check.
   const onDisk = (file) => {
     try {
@@ -132,7 +135,9 @@ async function run(root, options = {}) {
       }
     }
   }
-  for (const relative of tracked.filter((file) => path.basename(file) === "Makefile" && onDisk(file))) {
+  const makefiles = options.makefile === false ? [] : tracked.filter((file) => path.basename(file) === "Makefile"
+    && onDisk(file));
+  for (const relative of makefiles) {
     const file = path.join(root, relative);
     for (const entry of makefile.check(fs.readFileSync(file, "utf8"))) {
       entries.push({ file, line: entry.line, column: entry.column, level: entry.level, code: entry.code,

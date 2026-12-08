@@ -21,6 +21,9 @@ function clangFormat(input, options, styleArg) {
   const result = spawnSync(options.clangFormat || "clang-format", [styleArg, "--assume-filename=epitech.c"], {
     input,
     encoding: "utf8",
+    // A file over 1 MiB of output would fail with ENOBUFS at the default.
+    maxBuffer: 64 * 1024 * 1024,
+    timeout: 30000,
   });
   if (result.error) {
     throw new Error(`clang-format failed: ${result.error.message}`);

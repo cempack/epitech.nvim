@@ -57,7 +57,8 @@ function pickRelease(list) {
 }
 
 async function latest() {
-  const response = await fetchImpl(RELEASES, { headers: { Accept: "application/vnd.github+json" } });
+  const response = await fetchImpl(RELEASES, { headers: { Accept: "application/vnd.github+json" },
+    signal: AbortSignal.timeout(60000) });
   if (!response.ok) {
     throw new Error(`GitHub answered ${response.status}`);
   }
@@ -66,12 +67,18 @@ async function latest() {
 
 // Downloads the .vsix into a temporary file and returns its path.
 async function download(url) {
-  const response = await fetchImpl(url);
+  const response = await fetchImpl(url, { signal: AbortSignal.timeout(60000) });
   if (!response.ok) {
     throw new Error(`download failed (${response.status})`);
   }
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-vsix-")), "epitech.vsix");
-  fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-vsix-"));
+  const file = path.join(dir, "epitech.vsix");
+  try {
+    fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    throw error;
+  }
   return file;
 }
 
