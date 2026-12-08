@@ -25,6 +25,56 @@ function M.struct_typedefs(root, tree, source)
   return result
 end
 
+local function scan_array_fields(node, source, into)
+  for child in node:iter_children() do
+    if child:type() == "field_declaration" then
+      for _, declarator in ipairs(child:field("declarator")) do
+        local walk = declarator
+        while walk and walk:type() ~= "field_identifier" do
+          if walk:type() == "array_declarator" then
+            local name = ts.declared_name(declarator)
+            if name then
+              into[ts.text(name, source)] = true
+            end
+            break
+          end
+          walk = walk:field("declarator")[1] or walk:named_child(0)
+        end
+      end
+    end
+    if child:type() ~= "function_definition" and child:named_child_count() > 0 then
+      scan_array_fields(child, source, into)
+    end
+  end
+end
+
+local array_field_cache = {}
+
+-- The names of struct members declared as arrays, in the project's headers
+-- and the given tree: such a member read through the pointer decays into a
+-- pointer to the caller's data.
+function M.array_fields(root, tree, source)
+  local result = {}
+  for _, file in ipairs(root and project.files(root, { "*.h" }) or {}) do
+    local src = table.concat(util.read_lines(root .. "/" .. file), "\n")
+    if not array_field_cache[src] then
+      local fields = {}
+      local header_tree = ts.parse_string(src)
+      if header_tree then
+        scan_array_fields(header_tree, src, fields)
+      end
+      array_field_cache[src] = fields
+    end
+    for name in pairs(array_field_cache[src]) do
+      result[name] = true
+    end
+  end
+  if tree then
+    scan_array_fields(tree, source, result)
+  end
+  return result
+end
+
 local function is_struct_param(param, source, typedefs)
   local type = param:field("type")[1]
   local declarator = param:field("declarator")[1]
@@ -44,20 +94,41 @@ end
 
 -- How the body uses parameter `name`: the edits that switch it to a
 -- pointer, or a reason not to.
-local function body_edits(fn, name, source)
+local function body_edits(fn, name, source, arrays)
   local edits, reason = {}, nil
-  local function write(node)
+  -- The outermost expression of the member and subscript chain on node
+  -- (s.pos.x, s.name[i]) and its parent.
+  local function chain(node)
     local parent = node:parent()
     while parent and (parent:type() == "parenthesized_expression"
       or (parent:type() == "field_expression" and parent:field("argument")[1]:id() == node:id())
       or (parent:type() == "subscript_expression" and parent:field("argument")[1]:id() == node:id())) do
       node, parent = parent, parent:parent()
     end
+    return node, parent
+  end
+  local function write(node)
+    local top, parent = chain(node)
     if not parent then
       return false
     end
     return parent:type() == "update_expression"
-      or (parent:type() == "assignment_expression" and parent:field("left")[1]:id() == node:id())
+      or (parent:type() == "assignment_expression" and parent:field("left")[1]:id() == top:id())
+  end
+  -- &s.x, &s.name[i]: an address that escapes, maybe to code that writes.
+  local function address(node)
+    local top, parent = chain(node)
+    return top:id() ~= node:id() and parent ~= nil and parent:type() == "pointer_expression"
+      and operator_text(parent, source) == "&"
+  end
+  -- s.name where name is an array: it decays into a pointer to the data.
+  local function array_member(node)
+    local top = chain(node)
+    while top:type() == "parenthesized_expression" do
+      top = top:named_child(0)
+    end
+    local field = top:type() == "field_expression" and top:field("field")[1]
+    return field and arrays[ts.text(field, source)] or false
   end
   local function walk(node)
     for child in node:iter_children() do
@@ -79,6 +150,10 @@ local function body_edits(fn, name, source)
         local parent = child:parent()
         if write(child) then
           reason = ("the function modifies its copy of %s, which a pointer would make the caller's"):format(name)
+        elseif address(child) then
+          reason = ("the address of a member of %s is taken, and what's done with it can't be checked"):format(name)
+        elseif array_member(child) then
+          reason = ("an array member of %s is used as a pointer, which could write to the caller's struct"):format(name)
         elseif parent:type() == "field_expression" and parent:field("argument")[1]:id() == child:id() then
           local op, token = operator_text(parent, source)
           if op == "." then
@@ -108,13 +183,13 @@ end
 -- Struct parameters passed by value in the function definitions under tree:
 -- { fn, param, index, name, edits } or { fn, param, refused }. pointer(fn)
 -- tells whether fn is stored as a function pointer (ts.pointer_uses).
-function M.candidates(tree, source, typedefs, pointer)
+function M.candidates(tree, source, typedefs, pointer, arrays)
   local result = {}
   for _, fn in ipairs(ts.collect_functions(tree, source)) do
     for index, param in ipairs(fn.params) do
       if is_struct_param(param, source, typedefs) then
         local name = ts.text(param:field("declarator")[1], source)
-        local edits, reason = body_edits(fn, name, source)
+        local edits, reason = body_edits(fn, name, source, arrays or {})
         if not reason and pointer and pointer(fn) then
           reason = ("%s is used as a function pointer, whose type sets its parameters"):format(fn.name)
         end
@@ -295,7 +370,8 @@ function M.convert(buf, row, index)
   local root = project.root(buf)
   local candidate
   local pointer = ts.pointer_uses(root, vim.api.nvim_buf_get_name(buf), tree, buf)
-  for _, c in ipairs(M.candidates(tree, buf, M.struct_typedefs(root, tree, buf), pointer)) do
+  for _, c in ipairs(M.candidates(tree, buf, M.struct_typedefs(root, tree, buf), pointer,
+    M.array_fields(root, tree, buf))) do
     if c.fn.signature_row == row and c.index == index and not c.refused then
       candidate = c
     end
@@ -331,7 +407,7 @@ local function candidates(buf)
   end
   local root = project.root(buf)
   return M.candidates(tree, buf, M.struct_typedefs(root, tree, buf),
-    ts.pointer_uses(root, vim.api.nvim_buf_get_name(buf), tree, buf))
+    ts.pointer_uses(root, vim.api.nvim_buf_get_name(buf), tree, buf), M.array_fields(root, tree, buf))
 end
 
 function M.actions(buf, range)
@@ -348,7 +424,7 @@ end
 function M.hints(src, path, ctx)
   local result = {}
   for _, candidate in ipairs(M.candidates(ctx.tree, src, M.struct_typedefs(ctx.root, ctx.tree, src),
-    ts.pointer_uses(ctx.root, path, ctx.tree, src))) do
+    ts.pointer_uses(ctx.root, path, ctx.tree, src), M.array_fields(ctx.root, ctx.tree, src))) do
     if candidate.refused then
       local row, col, end_row, end_col = candidate.param:range()
       result[#result + 1] = {

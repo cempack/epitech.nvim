@@ -74,5 +74,28 @@ local result = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
 require("epitech").format_buffer(buf)
 h.assert_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), result, "the formatter keeps the result")
 
+-- A member's address, or an array member used as a pointer, could reach
+-- code that writes to the caller's struct: refused.
+local members, cleanup_members = h.temp_project({
+  ["include/rec.h"] = { "#ifndef REC_H_", "    #define REC_H_", "", "typedef struct rec_s {", "    int x;",
+    "    char name[32];", "} rec_t;", "", "#endif" },
+  ["src/rec.c"] = { '#include "rec.h"', "", "void set_rec(rec_t rec)", "{", "    get_number(&rec.x);", "}", "",
+    "void put_rec(rec_t rec)", "{", "    my_putstr(rec.name);", "}", "",
+    "int count_rec(rec_t rec)", "{", "    return rec.name[0] + rec.x;", "}" },
+})
+local rec = h.buffer(members .. "/src/rec.c", vim.fn.readfile(members .. "/src/rec.c"))
+h.assert_equal(vim.tbl_map(function(d)
+  return { d.lnum, d.message }
+end, vim.tbl_filter(function(d)
+  return d.code == "C-F7"
+end, hints.collect(table.concat(vim.api.nvim_buf_get_lines(rec, 0, -1, false), "\n"), members .. "/src/rec.c",
+  { root = members }))), {
+  { 2, "C-F7 no automatic fix: the address of a member of rec is taken, and what's done with it can't be checked" },
+  { 7, "C-F7 no automatic fix: an array member of rec is used as a pointer, which could write to the caller's struct" },
+}, "member address and array member refused")
+h.assert_equal(#h.actions_for((h.code_actions(rec, h.rows(12))), "C-F7"), 1, "reading an array member's element is fine")
+h.assert_equal(#h.actions_for((h.code_actions(rec, h.rows(2))), "C-F7"), 0, "no action on &rec.x")
+
 cleanup()
+cleanup_members()
 print("Epitech struct pointer fix tests passed")
