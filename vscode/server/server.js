@@ -554,7 +554,7 @@ connection.onCodeAction(({ textDocument, range: wanted, context }) => {
   const result = [];
   try {
     if (isC(file)) {
-      result.push(...fixActions(document, wanted, context));
+      result.push(...fixActions(document, wanted, context), ...moveActions(document, wanted));
     } else if (isMakefile(file)) {
       for (const action of makefileFixes.actions(document.getText(), { start: wanted.start.line,
         end: wanted.end.line })) {
@@ -962,6 +962,66 @@ async function extractFunction(uri, first, last) {
   connection.window.showInformationMessage(`Extracted to ${result.name}; rename it to say what it does`);
 }
 
+// Move functions to another file: <dir>/<first function>.c, made static
+// helpers both files need non-static (the title says so).
+function moveActions(document, wanted) {
+  const file = fileOf(document.uri);
+  if (!file || !file.endsWith(".c") || (wanted.start.line === wanted.end.line
+    && wanted.start.character === wanted.end.character)) {
+    return [];
+  }
+  const split = src("split");
+  const root = project.root(file);
+  const preview = split.preview(document.getText().replace(/\n$/, ""), wanted.start.line, wanted.end.line);
+  if (preview.error) {
+    return [];
+  }
+  const relative = util.relative(file, root) || path.basename(file);
+  const target = path.posix.join(path.posix.dirname(relative), `${preview.moved[0]}.c`);
+  if (split.resolveTarget(file, root, target).error) {
+    return [];
+  }
+  const shared = preview.shared.length > 0 ? ` (makes ${preview.shared.join(", ")} non-static)` : "";
+  const title = `Move ${preview.moved.join(", ")} to ${target}${shared} (C-O3)`;
+  return [{ title, kind: "refactor.move",
+    command: command(title, "epitech.moveFunctions", document.uri, wanted.start.line, wanted.end.line, target) }];
+}
+
+async function moveFunctions(uri, first, last, target) {
+  const document = documents.get(uri);
+  const file = fileOf(uri);
+  if (!document || !file) {
+    return;
+  }
+  const root = project.root(file);
+  const split = src("split");
+  const resolved = split.resolveTarget(file, root, target);
+  const existing = readOpen(resolved.target) || (fs.existsSync(resolved.target) ? util.readLines(resolved.target) : []);
+  const makefile = path.join(root, "Makefile");
+  const result = split.move(document.getText().replace(/\n$/, ""), file, root, first, last, target, {
+    description: `Moved from ${path.basename(file)}`, targetExisting: existing,
+    makefileLines: fs.existsSync(makefile) ? readOpen(makefile) || util.readLines(makefile) : undefined });
+  if (result.error) {
+    connection.window.showWarningMessage(result.error);
+    return;
+  }
+  const changes = { [file]: result.source, [result.file]: result.target,
+    ...(result.makefile ? { [makefile]: result.makefile } : {}) };
+  await writeFiles(`Move to ${result.relative}`, changes);
+  let message = `Moved ${result.moved.join(", ")} to ${result.relative}`;
+  if (result.makefileError) {
+    message += `; ${result.makefileError}`;
+  }
+  if (util.knownProjectHeader(root, projectState.get(root))) {
+    const sync = src("header_sync").run(root, { formatOptions: formatOptions(), read: readOpen, write: false });
+    if (!sync.error) {
+      await writeFiles("Sync the header", { [sync.file]: sync.lines });
+      message += `, ${sync.summary}`;
+    }
+  }
+  connection.window.showInformationMessage(message);
+}
+
 async function structPtr(uri, row, index) {
   const document = documents.get(uri);
   const file = fileOf(uri);
@@ -983,6 +1043,7 @@ const COMMANDS = {
   "epitech.syncHeader": syncHeader,
   "epitech.structPtr": structPtr,
   "epitech.extract": extractFunction,
+  "epitech.moveFunctions": moveFunctions,
   "epitech.lib": addLibCall,
   "epitech.moveToHeader": moveToHeader,
   "epitech.extractMacro": extractMacro,
@@ -1016,7 +1077,7 @@ connection.onInitialize(async (params) => {
       textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental, save: { includeText: false } },
       documentFormattingProvider: true,
       codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix, CodeActionKind.RefactorRewrite,
-        CodeActionKind.RefactorExtract,
+        CodeActionKind.RefactorExtract, "refactor.move",
         CodeActionKind.Source] },
       hoverProvider: true,
       inlayHintProvider: true,

@@ -323,6 +323,24 @@ test("extracts a selection into a function with a free name", async () => {
   assert.match(applied[0].changes[uriOf(file)][0].newText, /^static void main_part\(int \*a\)/);
 });
 
+test("moves the selected functions to another file", async () => {
+  const root = subProject("splitted", {
+    "Makefile": "NAME = splitted\nSRC = src/main.c\n",
+    "include/splitted.h": "#ifndef SPLITTED_H_\n    #define SPLITTED_H_\n\n#endif\n",
+    "src/main.c": "#include \"splitted.h\"\n\nint twice(int x)\n{\n    return x * 2;\n}\n\nint main(void)\n{\n"
+      + "    return twice(0);\n}\n",
+  });
+  const file = path.join(root, "src", "main.c");
+  open(file, fs.readFileSync(file, "utf8"));
+  const actions = await connection.sendRequest("textDocument/codeAction", { textDocument: { uri: uriOf(file) },
+    range: { start: { line: 2, character: 0 }, end: { line: 5, character: 1 } }, context: { diagnostics: [] } });
+  const move = actions.find((action) => action.title === "Move twice to src/twice.c (C-O3)");
+  assert.ok(move, actions.map((action) => action.title).join(" | "));
+  await connection.sendRequest("workspace/executeCommand", move.command);
+  assert.match(fs.readFileSync(path.join(root, "src", "twice.c"), "utf8"), /int twice\(int x\)/);
+  assert.match(fs.readFileSync(path.join(root, "Makefile"), "utf8"), /src\/twice\.c/);
+});
+
 test("Zed's copy of the snippets matches snippets/c.json", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
   assert.strictEqual(read("zed/snippets/c.json"), read("snippets/c.json"));

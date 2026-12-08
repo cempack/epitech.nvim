@@ -22,7 +22,7 @@ Zed) and `vscode/test/` checks the JavaScript against the Lua.
 | Move to header (C-H1) | ✓ | ✓ | ✓ (asks the header with buttons) |
 | Pass struct by pointer (C-F7) | ✓ call sites from clangd, else git | ✓ call sites from git | ✓ call sites from git |
 | Extract to a function | ✓ asks the name | ✓ asks the name | ✓ `<function>_part`, rename with clangd |
-| Move functions to another file | ✓ `:EpitechMoveTo` | missing | missing |
+| Move functions to another file | ✓ `:EpitechMoveTo` | ✓ command, right-click menu | ✓ code action to `<dir>/<function>.c` |
 | libmy: add functions | ✓ `:EpitechLib` | ✓ command | ✓ task |
 | libmy: action on a missing `my_*` call | ✓ | ✓ | ✓ |
 | New project, bootstrap, new file | ✓ | ✓ | ✓ tasks, source actions |

@@ -87,6 +87,11 @@
         "category": "Epitech"
       },
       {
+        "command": "epitech.moveFunctions",
+        "title": "Move Functions to Another File (C-O3)",
+        "category": "Epitech"
+      },
+      {
         "command": "epitech.extract",
         "title": "Extract to a Function (C-F4)",
         "category": "Epitech"
@@ -397,6 +402,11 @@
           "command": "epitech.insertHeader",
           "when": "resourceExtname =~ /\\.(c|h)$/ || resourceFilename == Makefile",
           "group": "1_modification@9"
+        },
+        {
+          "command": "epitech.moveFunctions",
+          "when": "resourceExtname == .c && editorHasSelection",
+          "group": "1_modification@10"
         }
       ]
     },

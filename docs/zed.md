@@ -65,7 +65,9 @@ per line, turn a number into a `#define`, make a pointer `const`, pass a struct 
 typedef or macro to the header, copy a libmy function you call but don't
 have yet into `lib/my`… Select statements and `ctrl-.` offers **Extract
 to a function** (C-F4): they become a `static` function named
-`<function>_part`; rename it with clangd (`F2`). Anywhere in
+`<function>_part`; rename it with clangd (`F2`). Select functions and it
+offers **Move … to src/<function>.c** (C-O3), with the Makefile and the
+header following. Anywhere in
 a file it also offers the header, an include guard, adding the file to the
 Makefile, and silencing warnings for a file or project.
 

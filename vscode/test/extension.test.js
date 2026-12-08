@@ -461,6 +461,25 @@ test("extracts a selection into a function named in an input box", async () => {
   assert.match(fake.registry.applied[0].edits[0].text, /\n {4}grow\(&a\);\n {4}return a;/);
 });
 
+test("moves the selected functions to another file", async () => {
+  const root = subProject("splitted", {
+    "Makefile": "NAME = splitted\nSRC = src/main.c\n",
+    "include/splitted.h": "#ifndef SPLITTED_H_\n    #define SPLITTED_H_\n\n#endif\n",
+    "src/main.c": "#include \"splitted.h\"\n\nint twice(int x)\n{\n    return x * 2;\n}\n\nint main(void)\n{\n"
+      + "    return twice(0);\n}\n",
+  });
+  const document = fake.readDocument(path.join(root, "src", "main.c"));
+  const editor = fake.editor(document);
+  editor.selection = new fake.vscode.Range(2, 0, 5, 1);
+  fake.vscode.window.activeTextEditor = editor;
+  fake.registry.inputs.push("src/twice.c", "Doubling");
+  await fake.registry.commands["epitech.moveFunctions"]();
+  const moved = fs.readFileSync(path.join(root, "src", "twice.c"), "utf8");
+  assert.match(moved, /Doubling\n\*\/\n\n#include "splitted.h"\n\nint twice\(int x\)/);
+  assert.match(fs.readFileSync(path.join(root, "Makefile"), "utf8"), /src\/twice\.c/);
+  assert.match(fs.readFileSync(path.join(root, "include", "splitted.h"), "utf8"), /int twice\(int x\);/);
+});
+
 test("without the C parser, every command is still there", async () => {
   const parser = require("../src/parser");
   const init = parser.init;

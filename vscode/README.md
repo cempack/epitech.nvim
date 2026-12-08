@@ -56,6 +56,11 @@ static int parse_args(int ac, char **av)          13/20 lines · 2/4 args
 | C-G9 | a number → a macro in the project header (suggests a name, reuses one that exists) |
 | Makefile | one `SRC +=` per file when a line is too long, trailing spaces, the header |
 
+Select functions and **Epitech: Move Functions to Another File** (also in
+the editor's right-click menu) moves them to the `.c` you name, with the
+static helpers only they use (a helper both files need becomes non-static
+once you agree), then adds the file to the Makefile and syncs the header.
+
 Select statements and the light bulb offers **Extract to a Function**
 (C-F4): it asks the name, moves the statements into a `static` function
 above, passes what they use (by pointer when they change it) and calls it.

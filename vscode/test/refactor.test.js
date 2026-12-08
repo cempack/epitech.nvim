@@ -437,4 +437,57 @@ test("extract to a function gives the plugin's result on every selection", { ski
       ["Can't extract to a function: select all the declarations at the top of the function, or none"]);
   });
 
+test("moving functions to another file writes the same files as the plugin", { skip: !hasNvim && "needs nvim" },
+  async () => {
+    await parser.init();
+    const split = require("../src/split");
+    const sync = require("../src/header_sync");
+    const projectState = require("../src/state");
+    const lsC = HEADER.slice(0, 6).concat(["", "#include <stdio.h>", '#include "ls.h"', "",
+      "static int is_hidden(char const *name)", "{", "    return name[0] == '.';", "}", "",
+      "/*", "** Pads a column", "*/", "static int pad(int width)", "{", "    return width + 1;", "}", "",
+      "int print_long(char const *name)", "{", "    return is_hidden(name) + pad(2);", "}", "",
+      "int print_short(char const *name)", "{", "    return is_hidden(name);", "}", "",
+      "int main(void)", "{", '    return print_long("a") + print_short("b");', "}"]);
+    const base = tempProject({ "Makefile": ["NAME = my_ls", "", "SRC += src/ls.c", "", "OBJ = $(SRC:.c=.o)"],
+      "include/ls.h": ["#ifndef LS_H_", "    #define LS_H_", "", "#endif"], "src/ls.c": lsC,
+      "src/other.c": HEADER.concat(['#include "ls.h"', "", "int other(void)", "{", "    return 0;", "}"]) });
+    const row = (text) => lsC.indexOf(text);
+    for (const [target, first, last] of [["src/long.c", row("int print_long(char const *name)"),
+      row("int print_long(char const *name)") + 3], ["src/other.c", row("int print_short(char const *name)"),
+      row("int print_short(char const *name)")]]) {
+      const luaRoot = copyProject(base);
+      const jsRoot = copyProject(base);
+      lua(`require("epitech").setup()
+        vim.notify = function() end
+        vim.ui.select = function(items, _, on_choice) on_choice(items[1]) end
+        vim.ui.input = function(_, on_confirm) on_confirm("Long listing") end
+        require("epitech.project").save_state(${JSON.stringify(luaRoot)}, { header = "include/ls.h", header_dirs = { "src" } })
+        local buf = vim.fn.bufadd(${JSON.stringify(path.join(luaRoot, "src/ls.c"))})
+        vim.fn.bufload(buf)
+        vim.bo[buf].filetype = "c"
+        local done = false
+        require("epitech.split").move_to(${JSON.stringify(target)}, ${first}, ${last}, buf, function() done = true end)
+        vim.wait(5000, function() return done end)
+        vim.cmd("silent! wall!")
+        return done`);
+      projectState.update(jsRoot, { header: "include/ls.h", header_dirs: ["src"] });
+      const file = path.join(jsRoot, "src/ls.c");
+      const targetFile = path.join(jsRoot, target);
+      const result = split.move(fs.readFileSync(file, "utf8").replace(/\n$/, ""), file, jsRoot, first, last, target, {
+        description: "Long listing", targetExisting: fs.existsSync(targetFile)
+          ? fs.readFileSync(targetFile, "utf8").replace(/\n$/, "").split("\n") : [],
+        makefileLines: fs.readFileSync(path.join(jsRoot, "Makefile"), "utf8").replace(/\n$/, "").split("\n") });
+      assert.ok(!result.error, result.error);
+      fs.writeFileSync(file, result.source.join("\n") + "\n");
+      fs.writeFileSync(targetFile, result.target.join("\n") + "\n");
+      if (result.makefile) {
+        fs.writeFileSync(path.join(jsRoot, "Makefile"), result.makefile.join("\n") + "\n");
+      }
+      spawnSync("git", ["add", "-A", "."], { cwd: jsRoot });
+      assert.ok(!sync.run(jsRoot, { formatOptions }).error);
+      assert.deepStrictEqual(snapshot(jsRoot), snapshot(luaRoot), target);
+    }
+  });
+
 module.exports = { tempProject, copyProject, snapshot, HEADER, formatOptions };

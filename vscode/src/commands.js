@@ -258,6 +258,72 @@ async function extractFunction(uri, first, last) {
   await vscode.workspace.applyEdit(edit);
 }
 
+// Epitech: Move Functions to Another File: the functions the selection
+// touches go to a .c file asked for, the Makefile and the header follow.
+async function moveFunctions() {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.document.uri.scheme !== "file" || !/\.c$/.test(editor.document.fileName)) {
+    vscode.window.showWarningMessage("Select the functions to move in a .c file");
+    return;
+  }
+  const split = require("./split");
+  const document = editor.document;
+  const file = document.fileName;
+  const root = project.root(file);
+  const source = document.getText().replace(/\n$/, "");
+  const first = editor.selection.start.line;
+  const last = editor.selection.end.line;
+  const preview = split.preview(source, first, last);
+  if (preview.error) {
+    vscode.window.showWarningMessage(preview.error);
+    return;
+  }
+  const target = await vscode.window.showInputBox({ prompt: `Move ${preview.moved.join(", ")} to`,
+    value: path.posix.join(path.posix.dirname(util.relative(file, root) || "src/x.c"), `${preview.moved[0]}.c`),
+    validateInput: (value) => split.resolveTarget(file, root, value.trim()).error });
+  if (!target) {
+    return;
+  }
+  if (preview.shared.length > 0) {
+    const names = preview.shared.join(", ");
+    const yes = `Make ${names} non-static`;
+    const choice = await vscode.window.showWarningMessage(`${names} would be used by both files, so it can't stay `
+      + "static (C-O3 allows 5 non-static functions per file)", { modal: true }, yes);
+    if (choice !== yes) {
+      return;
+    }
+  }
+  const resolved = split.resolveTarget(file, root, target.trim());
+  const existing = readOpen(resolved.target) || (fs.existsSync(resolved.target) ? util.readLines(resolved.target) : []);
+  let description;
+  if (existing.length === 0) {
+    description = await vscode.window.showInputBox({ prompt: `Description of ${resolved.relative}` });
+    if (!description) {
+      return;
+    }
+  }
+  const makefile = path.join(root, "Makefile");
+  const result = split.move(source, file, root, first, last, target.trim(), { description, targetExisting: existing,
+    makefileLines: fs.existsSync(makefile) ? readOpen(makefile) || util.readLines(makefile) : undefined,
+    formatOptions: formatOptions() });
+  if (result.error) {
+    vscode.window.showWarningMessage(result.error);
+    return;
+  }
+  await writeFiles({ [file]: result.source, [result.file]: result.target,
+    ...(result.makefile ? { [makefile]: result.makefile } : {}) });
+  if (result.makefileError) {
+    vscode.window.showWarningMessage(result.makefileError);
+  }
+  vscode.window.showInformationMessage(`Moved ${result.moved.join(", ")} to ${result.relative}`);
+  if (util.knownProjectHeader(root, state.get(root))) {
+    const sync = require("./header_sync").run(root, { formatOptions: formatOptions(), read: readOpen, write: false });
+    if (!sync.error) {
+      await writeFiles({ [sync.file]: sync.lines });
+    }
+  }
+}
+
 function register(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("epitech.syncHeader", syncHeader),
@@ -265,6 +331,7 @@ function register(context) {
     vscode.commands.registerCommand("epitech.lib", addLibCall),
     vscode.commands.registerCommand("epitech.structPtr", structPtr),
     vscode.commands.registerCommand("epitech.extract", extractFunction),
+    vscode.commands.registerCommand("epitech.moveFunctions", moveFunctions),
     vscode.commands.registerCommand("epitech.addLib", addLib),
   );
 }
