@@ -399,5 +399,5 @@ function sourceVariable(relative, makefileLines) {
 module.exports = {
   DEFAULTS, LIBRARIES, libraryFlags, makefile, base, errorFile, catalog, resolveLib, libTemplates, templates,
   create, assignments, addSource, newFile, sourceVariable, ERROR_FILE_LIB, BOOTSTRAP, bootstrapMakefile,
-  bootstrapTemplates, bootstrapParent, createBootstrap,
+  bootstrapTemplates, bootstrapParent, createBootstrap, libMakefile, libHeaderLines,
 };

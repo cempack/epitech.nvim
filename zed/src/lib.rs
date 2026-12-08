@@ -46,11 +46,16 @@ impl Epitech {
                 };
             }
         };
-        let asset = release
-            .assets
-            .iter()
-            .find(|asset| asset.name == ASSET)
-            .ok_or_else(|| format!("{ASSET} isn't in {REPOSITORY}'s release {}", release.version))?;
+        let Some(asset) = release.assets.iter().find(|asset| asset.name == ASSET) else {
+            // A release without the server: keep the newest one on disk.
+            return match newest_on_disk() {
+                Some(path) => {
+                    self.cached = Some(path.clone());
+                    Ok(path)
+                }
+                None => Err(format!("{ASSET} isn't in {REPOSITORY}'s release {}", release.version)),
+            };
+        };
         let dir = format!("epitech-lsp-{}", release.version);
         let script = format!("{dir}/{SERVER}");
         if fs::metadata(&script).is_err() {
@@ -86,8 +91,30 @@ fn newest_on_disk() -> Option<String> {
         .filter(|name| name.starts_with("epitech-lsp-"))
         .filter(|name| fs::metadata(format!("{name}/{SERVER}")).is_ok())
         .collect();
-    found.sort();
+    // By version, not by text: vscode-v0.1.9 is older than vscode-v0.1.16.
+    found.sort_by_key(|name| version_key(name));
     found.pop().map(|dir| format!("{dir}/{SERVER}"))
+}
+
+fn version_key(name: &str) -> Vec<u64> {
+    name.rsplit('v')
+        .next()
+        .unwrap_or("")
+        .split('.')
+        .map(|part| part.parse().unwrap_or(0))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::version_key;
+
+    #[test]
+    fn versions_sort_by_number() {
+        let mut names = vec!["epitech-lsp-vscode-v0.1.16", "epitech-lsp-vscode-v0.1.9", "epitech-lsp-vscode-v0.2.0"];
+        names.sort_by_key(|name| version_key(name));
+        assert_eq!(names, ["epitech-lsp-vscode-v0.1.9", "epitech-lsp-vscode-v0.1.16", "epitech-lsp-vscode-v0.2.0"]);
+    }
 }
 
 impl zed::Extension for Epitech {

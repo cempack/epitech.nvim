@@ -12,7 +12,9 @@ curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/zed/insta
 
 The script installs the extension and sets Zed up for it: Epitech formatting
 for C, `.h` files treated as C, inlay hints on. It keeps the settings you
-already have (and a `settings.json.bak`). Then restart Zed.
+already have (and a `settings.json.bak`), adds the Epitech tasks to Zed's
+palette and sets up the daily update. Then restart Zed. Works on Arch,
+Ubuntu and macOS (no updater timer there: run `epitech-zed update`).
 
 The first time you open a `.c` file, the extension downloads its language
 server (a few seconds), and updates it from then on. You need `epiclang` for
@@ -29,17 +31,37 @@ Banana's errors and clang-format 21+ for formatting; the
 - **Hints** for what graders check: magic numbers, missing `static`, `const`.
 - **Snippets**: type `main`, `fn`, `sw`, `fori`…
 
+## The tools: `ctrl-shift-p` → `task: spawn` → `epitech: …`
+
+Everything you'd run as a command lives in Zed's task list (type `epitech`
+to filter it). Each runs in Zed's terminal and asks what it needs:
+
+| Task | Does |
+|---|---|
+| **epitech: new project** | a project that passes Banana: Makefile, header, `main.c`, error file, libmy, a Criterion test; asks the name and the libraries (CSFML, ncurses, math) |
+| **epitech: new bootstrap** | the subject's `bootstrap/`, from anywhere in the project |
+| **epitech: new file** | a `.c`/`.h` with its Epitech header (and guard), added to the Makefile |
+| **epitech: add header and guard** | on the file you're in |
+| **epitech: add libmy functions** | pick from your Pool libmy; what they call comes along, into `lib/my` and `my.h` |
+| **epitech: check project** | Banana and every rule on all tracked files, before you push |
+| **epitech: make**, **make re**, **make debug**, **make tests_run**, **make fclean** | at the project's root, even from a subfolder or `bootstrap/` |
+| **epitech: update the extension** | right now instead of waiting for the daily update |
+
+`alt-shift-t` opens the task list directly. The same tools work from any
+terminal: `epitech-zed new-project`, `epitech-zed check`…
+
 ## Quick fixes: `ctrl-.`
 
 On a line with a problem, `ctrl-.` offers the fix: add `void`, one statement
 per line, turn a number into a `#define`, make a pointer `const`… Anywhere in
-a file it also offers:
+a file it also offers the header, an include guard, adding the file to the
+Makefile, and silencing warnings for a file or project.
 
-- add the Epitech header, or an include guard to a `.h`
-- add this file to the Makefile
-- set up `bootstrap/`, or create a new project (plain or CSFML)
-- check the whole project
-- ignore warnings for this file or project
+## Updates
+
+The language server updates itself whenever Zed starts. The extension
+itself updates once a day (a systemd timer the installer sets up; you get
+a notification, then restart Zed). `epitech-zed version` shows what you have.
 
 ## Settings
 

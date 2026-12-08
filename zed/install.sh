@@ -6,8 +6,14 @@
 # It puts the extension in Zed's extensions folder, points C at it (formatter,
 # inlay hints for the meters, .h files as C) in Zed's settings, and checks for
 # clang-format 21 or newer, which the formatter needs. Zed runs the language
-# server on its own Node and downloads it on first use. Run it again to update.
-# EPITECH_ZED_ARCHIVE=path/to/epitech-zed.tar.gz installs a local build.
+# server on its own Node and downloads it on first use.
+#
+# It also installs epitech-zed (the tools: new project, bootstrap, new file,
+# header, libmy, check, make) with tasks for them in Zed's command palette
+# ("task: spawn", then "epitech: ..."), and a daily timer that updates the
+# extension (epitech-zed update does it by hand).
+# EPITECH_ZED_ARCHIVE=path/to/epitech-zed.tar.gz installs a local build;
+# EPITECH_ZED_UPDATE=1 asks nothing (the updater runs it that way).
 set -euo pipefail
 
 REPO="cempack/epitech.nvim"
@@ -23,7 +29,7 @@ die() { printf '  %s✗%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
 # terminal means the default.
 ask() {
     local answer=""
-    if [ -r /dev/tty ] && { exec 3</dev/tty; } 2>/dev/null; then
+    if [ -z "${EPITECH_ZED_UPDATE:-}" ] && [ -r /dev/tty ] && { exec 3</dev/tty; } 2>/dev/null; then
         printf '  %s?%s %s %s[%s]%s ' "$bold" "$reset" "$1" "$dim" "$2" "$reset" >&2
         read -r answer <&3 || true
         exec 3<&-
@@ -70,6 +76,147 @@ install_extension() {
     rm -rf "$data/extensions/installed/epitech"
     mv "$data/extensions/installed/epitech.new" "$data/extensions/installed/epitech"
     ok "extension installed in ${data/#$HOME/~}/extensions/installed/epitech"
+}
+
+TOOLS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/epitech-zed/bin"
+TOOLS="$TOOLS_DIR/epitech-zed"
+
+install_tools() {
+    mkdir -p "$TOOLS_DIR"
+    if [ -f "$tmp/epitech-zed" ]; then
+        install -m 755 "$tmp/epitech-zed" "$TOOLS"
+    elif curl -fsSL "https://raw.githubusercontent.com/$REPO/main/zed/epitech-zed" -o "$TOOLS.new"; then
+        chmod 755 "$TOOLS.new" && mv "$TOOLS.new" "$TOOLS"
+    else
+        warn "couldn't download epitech-zed: the palette's Epitech tasks won't work"
+        return
+    fi
+    if [ -d "$HOME/.local/bin" ]; then
+        ln -sf "$TOOLS" "$HOME/.local/bin/epitech-zed"
+    fi
+    ok "epitech-zed installed (the tools behind the palette's \"epitech: ...\" tasks)"
+}
+
+# Zed's global tasks: every "epitech: ..." entry is ours and replaced; the
+# user's own tasks are kept.
+configure_tasks() {
+    command -v python3 >/dev/null || { warn "no python3 to add the Epitech tasks to Zed"; return; }
+    mkdir -p "$config"
+    local status=0
+    TASKS="$config/tasks.json" TOOLS="$TOOLS" python3 - <<'PY' || status=$?
+import json, os, re, sys
+
+path, tools = os.environ["TASKS"], os.environ["TOOLS"]
+def task(label, *args, hide="never"):
+    return {"label": f"epitech: {label}", "command": tools, "args": list(args), "reveal": "always", "hide": hide,
+            "use_new_terminal": False, "allow_concurrent_runs": False, "tags": ["epitech"]}
+here = "${ZED_DIRNAME:.}"
+ours = [
+    task("new project", "new-project", "$ZED_WORKTREE_ROOT"),
+    task("new bootstrap", "bootstrap", here),
+    task("new file", "new-file", here),
+    task("add header and guard", "header", "$ZED_FILE", hide="on_success"),
+    task("add libmy functions", "lib", here),
+    task("check project", "check", here),
+    task("make", "make", here),
+    task("make re", "make", here, "re"),
+    task("make debug", "make", here, "debug"),
+    task("make tests_run", "make", here, "tests_run"),
+    task("make fclean", "make", here, "fclean", hide="on_success"),
+    task("update the extension", "update"),
+]
+try:
+    text = open(path, encoding="utf-8").read()
+except FileNotFoundError:
+    text = "[]"
+
+def strip(text):
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1]); i = j + 1
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+        elif text.startswith("/*", i):
+            i = text.find("*/", i + 2); i = n if i < 0 else i + 2
+        else:
+            out.append(c); i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+plain = strip(text)
+try:
+    current = json.loads(plain.strip() or "[]")
+except json.JSONDecodeError:
+    sys.exit(3)
+if not isinstance(current, list):
+    sys.exit(3)
+mine = lambda t: isinstance(t, dict) and str(t.get("label", "")).startswith("epitech: ")
+merged = [t for t in current if not mine(t)] + ours
+if merged == current:
+    sys.exit(0)
+if plain.strip() != text.strip() and os.environ.get("REWRITE") != "1":
+    sys.exit(4)
+if os.path.exists(path):
+    os.replace(path, path + ".bak")
+with open(path, "w", encoding="utf-8") as out:
+    json.dump(merged, out, indent=2, ensure_ascii=False)
+    out.write("\n")
+sys.exit(5)
+PY
+    case "$status" in
+        0 | 5) ok "Epitech tasks in Zed's palette (task: spawn, then \"epitech: ...\")" ;;
+        4)
+            if ask "Zed's tasks.json has comments, which rewriting it drops (a .bak is kept). Rewrite?" n; then
+                REWRITE=1 configure_tasks
+            else
+                warn "tasks.json left alone: the Epitech tasks aren't in the palette"
+            fi
+            ;;
+        *) warn "${config/#$HOME/~}/tasks.json doesn't parse: the Epitech tasks aren't in the palette" ;;
+    esac
+}
+
+# A daily systemd timer runs epitech-zed update --quiet: Zed doesn't update
+# extensions installed outside its registry.
+install_timer() {
+    if [ "$(uname -s)" != Linux ] || ! command -v systemctl >/dev/null \
+        || ! systemctl --user show-environment >/dev/null 2>&1; then
+        warn "no systemd user session: update with epitech-zed update"
+        return
+    fi
+    local units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+    mkdir -p "$units"
+    cat > "$units/epitech-zed-update.service" <<UNIT
+[Unit]
+Description=Update the Epitech extension for Zed
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=$TOOLS update --quiet
+UNIT
+    cat > "$units/epitech-zed-update.timer" <<'UNIT'
+[Unit]
+Description=Update the Epitech extension for Zed every day
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+    if systemctl --user daemon-reload && systemctl --user enable --now epitech-zed-update.timer >/dev/null 2>&1; then
+        ok "updates itself every day (epitech-zed update to do it now)"
+    else
+        warn "couldn't start the update timer: update with epitech-zed update"
+    fi
 }
 
 SNIPPET='{
@@ -215,10 +362,16 @@ main() {
     command -v curl >/dev/null || [ -n "${EPITECH_ZED_ARCHIVE:-}" ] || die "curl is required"
     zed_dirs
     install_extension
+    install_tools
     configure
+    configure_tasks
+    [ -z "${EPITECH_ZED_UPDATE:-}" ] || return 0
+    install_timer
     check_clang_format
     command -v epiclang >/dev/null || warn "epiclang not found: Banana's reports are off (hints, meters, fixes and formatting still work)"
-    printf '\n  %sRestart Zed%s, then open a .c file. The first one downloads the language server.\n\n' "$bold" "$reset" >&2
+    printf '\n  %sRestart Zed%s, then open a .c file. The first one downloads the language server.\n' "$bold" "$reset" >&2
+    printf '  The tools: %sctrl-shift-p%s, %stask: spawn%s, then %sepitech: new project%s, new file, check project...\n\n' \
+        "$bold" "$reset" "$bold" "$reset" "$bold" "$reset" >&2
 }
 
 main "$@"

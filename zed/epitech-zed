@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# The Epitech tools for Zed, installed by zed/install.sh. Zed's tasks run it
+# ("epitech: new project"… in the command palette, task: spawn):
+#
+#   epitech-zed new-project | bootstrap | new-file | header | lib | check [path]
+#   epitech-zed update [--quiet]   update the extension (a daily timer runs it)
+#   epitech-zed version
+#
+# The tools are the language server's (server/cli.js), run on any Node 18+:
+# yours, else the one Zed downloads.
+set -euo pipefail
+
+REPO="cempack/epitech.nvim"
+INSTALLER="https://raw.githubusercontent.com/$REPO/main/zed/install.sh"
+home="${XDG_DATA_HOME:-$HOME/.local/share}/epitech-zed"
+
+zed_data() {
+    case "$(uname -s)" in
+        Darwin) echo "$HOME/Library/Application Support/Zed" ;;
+        *)
+            if [ -d "$HOME/.var/app/dev.zed.Zed" ] && ! command -v zed >/dev/null && ! command -v zeditor >/dev/null; then
+                echo "$HOME/.var/app/dev.zed.Zed/data/zed"
+            else
+                echo "${XDG_DATA_HOME:-$HOME/.local/share}/zed"
+            fi
+            ;;
+    esac
+}
+data="$(zed_data)"
+
+fetch() { # url file
+    if command -v curl >/dev/null; then
+        curl -fsSL "$1" -o "$2"
+    else
+        wget -qO "$2" "$1"
+    fi
+}
+
+latest_version() {
+    local json="$home/latest.json"
+    mkdir -p "$home"
+    fetch "https://api.github.com/repos/$REPO/releases?per_page=20" "$json" 2>/dev/null || return 1
+    grep -o '"tag_name": *"vscode-v[0-9.]*"' "$json" | sed 's/.*vscode-v//; s/"//' | sort -V | tail -n1
+}
+
+installed_version() {
+    sed -n 's/^version = "\(.*\)"$/\1/p' "$data/extensions/installed/epitech/extension.toml" 2>/dev/null | head -n1
+}
+
+node_bin() {
+    local node version
+    if node="$(command -v node)"; then
+        version="$("$node" -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0)"
+        [ "$version" -ge 18 ] && { echo "$node"; return; }
+    fi
+    node="$(ls -d "$data"/node/node-v*/bin/node 2>/dev/null | sort -V | tail -n1)"
+    [ -n "$node" ] && { echo "$node"; return; }
+    return 1
+}
+
+# The tools: the newest server Zed downloaded, else a copy of our own.
+cli() {
+    local found tag dir tmp
+    found="$(ls -d "$data"/extensions/work/epitech/epitech-lsp-*/epitech-lsp/server/cli.js 2>/dev/null | sort -V | tail -n1)"
+    [ -n "$found" ] && { echo "$found"; return; }
+    found="$(ls -d "$home"/epitech-lsp-*/epitech-lsp/server/cli.js 2>/dev/null | sort -V | tail -n1)"
+    [ -n "$found" ] && { echo "$found"; return; }
+    tag="$(latest_version)" || { echo "can't reach GitHub to download the Epitech tools" >&2; return 1; }
+    dir="$home/epitech-lsp-vscode-v$tag"
+    tmp="$(mktemp -d)"
+    fetch "https://github.com/$REPO/releases/download/vscode-v$tag/epitech-lsp.tar.gz" "$tmp/lsp.tar.gz" \
+        && mkdir -p "$dir" && tar -xzf "$tmp/lsp.tar.gz" -C "$dir"
+    rm -rf "$tmp"
+    [ -f "$dir/epitech-lsp/server/cli.js" ] || { echo "downloading the Epitech tools failed" >&2; return 1; }
+    echo "$dir/epitech-lsp/server/cli.js"
+}
+
+update() {
+    local quiet="${1:-}" latest current tmp
+    latest="$(latest_version)" || { [ -n "$quiet" ] || echo "can't reach GitHub" >&2; return 1; }
+    current="$(installed_version)"
+    if [ "$latest" = "$current" ]; then
+        [ -n "$quiet" ] || echo "Epitech for Zed is up to date ($current)"
+        return 0
+    fi
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' RETURN
+    fetch "$INSTALLER" "$tmp/install.sh" || return 1
+    if [ -n "$quiet" ]; then
+        EPITECH_ZED_UPDATE=1 bash "$tmp/install.sh" </dev/null >/dev/null 2>&1 || return 1
+        # Our own copy of the tools follows the new release.
+        rm -rf "$home"/epitech-lsp-*
+        if command -v notify-send >/dev/null; then
+            notify-send -a Zed "Epitech for Zed updated to $latest" "Restart Zed to use it." 2>/dev/null || true
+        fi
+    else
+        EPITECH_ZED_UPDATE=1 bash "$tmp/install.sh"
+        rm -rf "$home"/epitech-lsp-*
+    fi
+}
+
+case "${1:-}" in
+    update) update "${2:-}" ;;
+    version) echo "extension $(installed_version || echo none), latest $(latest_version || echo unknown)" ;;
+    *)
+        node="$(node_bin)" || {
+            echo "No Node.js found: open a .c file in Zed once (Zed downloads its own), or install Node 18+." >&2
+            exit 1
+        }
+        script="$(cli)"
+        exec "$node" "$script" "$@"
+        ;;
+esac

@@ -14,5 +14,6 @@ cp snippets/c.json dist/epitech/snippets/
 cp LICENSE dist/epitech/
 # CI passes the release's version (VERSION=0.1.42).
 { sed "s/^version = \".*\"$/version = \"${VERSION:-$(sed -n 's/^version = "\(.*\)"$/\1/p' extension.toml)}\"/" extension.toml; printf '\n[lib]\nkind = "Rust"\nversion = "%s"\n' "$api"; } > dist/epitech/extension.toml
-tar -czf dist/epitech-zed.tar.gz -C dist epitech
+cp epitech-zed dist/
+tar -czf dist/epitech-zed.tar.gz -C dist epitech epitech-zed
 echo "dist/epitech-zed.tar.gz is ready"
