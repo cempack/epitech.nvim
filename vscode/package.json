@@ -76,6 +76,17 @@
         "icon": "$(sync)"
       },
       {
+        "command": "epitech.addLib",
+        "title": "Add libmy Functions",
+        "category": "Epitech",
+        "icon": "$(library)"
+      },
+      {
+        "command": "epitech.lib",
+        "title": "Add a libmy Function",
+        "category": "Epitech"
+      },
+      {
         "command": "epitech.moveToHeader",
         "title": "Move to the Header (C-H1)",
         "category": "Epitech"
@@ -321,6 +332,10 @@
         },
         {
           "command": "epitech.moveToHeader",
+          "when": "false"
+        },
+        {
+          "command": "epitech.lib",
           "when": "false"
         }
       ],

@@ -84,6 +84,10 @@ later`). Every report also has **Explain** in the same menu.
 - **Epitech: New Source File** (also on a folder in the Explorer): the file
   with its header, added to the Makefile's `SRC` of the project it's in, even
   in a repository holding several projects.
+- **Epitech: Add libmy Functions**: pick from the Pool's libmy; each comes
+  with what it calls, into `lib/my`, its Makefile and `my.h`. A call to a
+  libmy function you don't have yet offers **Add my_… to lib/my** in the
+  light bulb, which also includes `my.h`.
 - **Epitech: Sync the Header's Prototypes**: the project header's
   prototypes follow your `.c` files (`1 added · 1 changed · 0 removed`).
   No markers; a prototype you wrote by hand is never deleted. The first run

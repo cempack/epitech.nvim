@@ -221,4 +221,48 @@ test("moving to a header writes the same files as the plugin", { skip: !hasNvim 
   }
 });
 
+test("adding a missing libmy function from its call writes the same files", { skip: !hasNvim && "needs nvim" },
+  async () => {
+    await parser.init();
+    const libFix = require("../src/fixes/lib");
+    const fixes = require("../src/fixes");
+    const scaffold = require("../src/scaffold");
+    // A function with dependencies when there is one, from whatever the
+    // catalog holds.
+    const catalog = scaffold.catalog();
+    const names = Object.keys(catalog).sort();
+    const name = names.find((n) => scaffold.resolveLib([n]).length > 1) || names[0];
+    const base = tempProject({
+      "Makefile": ["NAME = demo", "CPPFLAGS = -I./include", "SRC = src/main.c", "all:", "\t$(MAKE) -C lib/my"],
+      "include/demo.h": ["#ifndef DEMO_H_", "    #define DEMO_H_", "", "#endif"],
+      "src/main.c": HEADER.concat(["#include \"demo.h\"", "", "int main(void)", "{", `    ${name}(0);`, "    return 0;",
+        "}"]),
+    });
+    const file = path.join(base, "src/main.c");
+    const source = fs.readFileSync(file, "utf8").replace(/\n$/, "");
+    const actions = fixes.actions(source, { start: 11, end: 11 }, { file, projectRoot: base })
+      .filter((action) => action.command && action.command.name === "epitech.lib");
+    assert.deepStrictEqual(actions.map((action) => action.title), [`Add ${name} to lib/my`]);
+    const luaRoot = copyProject(base);
+    const jsRoot = copyProject(base);
+    const titles = lua(`require("epitech").setup()
+      vim.notify = function() end
+      local buf = vim.fn.bufadd(${JSON.stringify(path.join(luaRoot, "src/main.c"))})
+      vim.fn.bufload(buf)
+      vim.bo[buf].filetype = "c"
+      local m = require("epitech.fixes.lib")
+      local titles = {}
+      for _, action in ipairs(m.actions(buf, { start = { line = 11, character = 0 }, ["end"] = { line = 11, character = 0 } })) do
+        titles[#titles + 1] = action.title
+      end
+      m.add(buf, ${JSON.stringify(name)})
+      vim.api.nvim_buf_call(buf, function() vim.cmd("silent write!") end)
+      return titles`);
+    assert.deepStrictEqual(titles, [`Add ${name} to lib/my`]);
+    const jsFile = path.join(jsRoot, "src/main.c");
+    const result = libFix.addTo(source.split("\n"), jsFile, jsRoot, name, formatOptions);
+    fs.writeFileSync(jsFile, result.lines.join("\n") + "\n");
+    assert.deepStrictEqual(snapshot(jsRoot), snapshot(luaRoot));
+  });
+
 module.exports = { tempProject, copyProject, snapshot, HEADER, formatOptions };

@@ -268,6 +268,25 @@ test("moves a macro to its header from a code action", async () => {
   assert.match(fs.readFileSync(path.join(root, "include", "point.h"), "utf8"), /#define ORIGIN 0/);
 });
 
+test("adds a missing libmy function from its call", async () => {
+  await require("../src/parser").init();
+  const name = Object.keys(require("../src/scaffold").catalog()).sort()[0];
+  const root = subProject("withlib", {
+    "Makefile": "NAME = withlib\nCPPFLAGS = -I./include\n",
+    "src/main.c": `int main(void)\n{\n    ${name}(0);\n    return 0;\n}\n`,
+  });
+  const file = path.join(root, "src", "main.c");
+  open(file, fs.readFileSync(file, "utf8"));
+  const actions = await connection.sendRequest("textDocument/codeAction", { textDocument: { uri: uriOf(file) },
+    range: { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } }, context: { diagnostics: [] } });
+  const add = actions.find((action) => action.title === `Add ${name} to lib/my`);
+  assert.ok(add, actions.map((action) => action.title).join(" | "));
+  applied.length = 0;
+  await connection.sendRequest("workspace/executeCommand", add.command);
+  assert.ok(fs.existsSync(path.join(root, "lib", "my", `${name}.c`)));
+  assert.match(applied[0].changes[uriOf(file)][0].newText, /^#include "my.h"\n/);
+});
+
 test("Zed's copy of the snippets matches snippets/c.json", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
   assert.strictEqual(read("zed/snippets/c.json"), read("snippets/c.json"));

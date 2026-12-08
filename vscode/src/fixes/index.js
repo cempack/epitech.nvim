@@ -9,7 +9,8 @@ const ts = require("../ts");
 const { wrapped } = require("./edits");
 
 const MODULES = [require("./macro"), require("./static"), require("./const"), require("./void"), require("./decl"),
-  require("./one_stmt"), require("./switch"), require("./move_header")];
+  require("./one_stmt"), require("./switch"), require("./move_header"),
+  require("./lib")];
 
 // The actions for rows range.start..range.end of source. ctx: { file,
 // projectRoot, staticUsed, formatOptions }.

@@ -398,6 +398,27 @@ test("moves a macro to its header from the light bulb", async () => {
   assert.match(fs.readFileSync(path.join(root, "include", "point.h"), "utf8"), /    #define ORIGIN 0\n\nint other/);
 });
 
+test("adds libmy functions from a pick and from a call", async () => {
+  const scaffold = require("../src/scaffold");
+  const names = Object.keys(scaffold.catalog()).sort();
+  const root = subProject("withlib", {
+    "Makefile": "NAME = withlib\nCPPFLAGS = -I./include\n",
+    "src/main.c": `int main(void)\n{\n    ${names[1]}(0);\n    return 0;\n}\n`,
+  });
+  const document = fake.readDocument(path.join(root, "src", "main.c"));
+  fake.vscode.window.activeTextEditor = fake.editor(document);
+  fake.registry.picks.push((items) => [items.find((item) => item.label === names[0])]);
+  await fake.registry.commands["epitech.addLib"]();
+  assert.ok(fs.existsSync(path.join(root, "lib", "my", `${names[0]}.c`)), names[0]);
+  const actions = fake.registry.codeActions[0].provideCodeActions(document, new fake.vscode.Range(2, 0, 2, 0),
+    { diagnostics: [] });
+  const add = actions.find((action) => action.title === `Add ${names[1]} to lib/my`);
+  assert.ok(add, actions.map((action) => action.title).join(" | "));
+  await fake.registry.commands[add.command.command](...add.command.arguments);
+  assert.ok(fs.existsSync(path.join(root, "lib", "my", `${names[1]}.c`)), names[1]);
+  assert.match(fs.readFileSync(path.join(root, "src", "main.c"), "utf8"), /^#include "my.h"\n/);
+});
+
 test("without the C parser, every command is still there", async () => {
   const parser = require("../src/parser");
   const init = parser.init;

@@ -125,10 +125,64 @@ async function moveToHeader(uri, row) {
   vscode.window.showInformationMessage(`Moved to ${util.relative(target, root) || target}`);
 }
 
+// The action on a call to a libmy function the project lacks.
+async function addLibCall(uri, name) {
+  const libFix = require("./fixes/lib");
+  const document = await vscode.workspace.openTextDocument(uri);
+  const file = document.fileName;
+  const root = project.root(file);
+  const lines = document.getText().replace(/\n$/, "").split("\n");
+  const result = libFix.addTo(lines, file, root, name, formatOptions());
+  if (result.lines !== lines) {
+    await writeFiles({ [file]: result.lines });
+  }
+  libMessage(root, result);
+}
+
+function libMessage(root, result) {
+  if (result.added.length === 0) {
+    vscode.window.showInformationMessage("lib/my already has them");
+    return;
+  }
+  const lib = require("./lib");
+  const text = `Added ${result.added.join(", ")} to lib/my (prototypes in ${lib.headerPath(root)})`;
+  if (result.linked) {
+    vscode.window.showInformationMessage(text);
+  } else {
+    vscode.window.showWarningMessage(`${text}. Your Makefile doesn't build lib/my yet: add $(MAKE) -C lib/my before `
+      + "linking, and -L./lib/my -lmy.");
+  }
+}
+
+// Epitech: Add libmy Functions: pick from the Pool's libmy.
+async function addLib() {
+  const root = currentRoot();
+  if (!root) {
+    vscode.window.showWarningMessage("Open a file of the project first");
+    return;
+  }
+  const lib = require("./lib");
+  const scaffold = require("./scaffold");
+  const missing = lib.missing(root, lib.names());
+  if (missing.length === 0) {
+    vscode.window.showInformationMessage("lib/my already has every libmy function");
+    return;
+  }
+  const picked = await vscode.window.showQuickPick(missing.map((name) => ({ label: name,
+    description: scaffold.catalog()[name].prototype })), { canPickMany: true,
+    placeHolder: "libmy functions to add (what they call comes along)" });
+  if (!picked || picked.length === 0) {
+    return;
+  }
+  libMessage(root, lib.add(root, picked.map((item) => item.label), formatOptions()));
+}
+
 function register(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("epitech.syncHeader", syncHeader),
     vscode.commands.registerCommand("epitech.moveToHeader", moveToHeader),
+    vscode.commands.registerCommand("epitech.lib", addLibCall),
+    vscode.commands.registerCommand("epitech.addLib", addLib),
   );
 }
 

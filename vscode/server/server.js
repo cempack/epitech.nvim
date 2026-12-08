@@ -901,8 +901,30 @@ async function moveToHeader(uri, row) {
   connection.window.showInformationMessage(`Moved to ${util.relative(target, root) || target}`);
 }
 
+async function addLibCall(uri, name) {
+  const document = documents.get(uri);
+  const file = fileOf(uri);
+  if (!document || !file) {
+    return;
+  }
+  const root = project.root(file);
+  const lines = linesOf(document.getText().replace(/\n$/, ""));
+  const result = src("fixes/lib").addTo(lines, file, root, name, formatOptions());
+  if (result.lines !== lines) {
+    await writeFiles("Add to lib/my", { [file]: result.lines });
+  }
+  const text = `Added ${result.added.join(", ") || name} to lib/my`;
+  if (result.linked || result.added.length === 0) {
+    connection.window.showInformationMessage(text);
+  } else {
+    connection.window.showWarningMessage(`${text}. Your Makefile doesn't build lib/my yet: add $(MAKE) -C lib/my`
+      + " before linking, and -L./lib/my -lmy.");
+  }
+}
+
 const COMMANDS = {
   "epitech.syncHeader": syncHeader,
+  "epitech.lib": addLibCall,
   "epitech.moveToHeader": moveToHeader,
   "epitech.extractMacro": extractMacro,
   "epitech.insertHeader": insertHeader,

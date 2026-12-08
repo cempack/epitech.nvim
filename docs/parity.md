@@ -23,8 +23,8 @@ Zed) and `vscode/test/` checks the JavaScript against the Lua.
 | Pass struct by pointer (C-F7) | ✓ | missing | missing |
 | Extract to a function | ✓ | missing | missing |
 | Move functions to another file | ✓ `:EpitechMoveTo` | missing | missing |
-| libmy: add functions | ✓ `:EpitechLib` | missing | ✓ task |
-| libmy: action on a missing `my_*` call | ✓ | missing | missing |
+| libmy: add functions | ✓ `:EpitechLib` | ✓ command | ✓ task |
+| libmy: action on a missing `my_*` call | ✓ | ✓ | ✓ |
 | New project, bootstrap, new file | ✓ | ✓ | ✓ tasks, source actions |
 | Header and include guard | ✓ | ✓ | ✓ actions, task |
 | Snippets | ✓ blink.cmp, LuaSnip | ✓ | ✓ |
