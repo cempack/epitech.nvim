@@ -71,6 +71,20 @@ header following. Anywhere in
 a file it also offers the header, an include guard, adding the file to the
 Makefile, and silencing warnings for a file or project.
 
+## Restructure
+
+The same five refactorings exist in Neovim and VS Code
+([parity](parity.md)):
+
+| Do | How |
+|---|---|
+| Sync the header's prototypes | `alt-e s`, or `ctrl-.` → **Epitech: sync the header's prototypes** |
+| Move a typedef, macro or prototype to the header (C-H1) | `ctrl-.` on it |
+| Pass a struct by pointer, calls included (C-F7) | `ctrl-.` on the parameter |
+| Extract statements into a function (C-F4) | select them, `ctrl-.`; it's named `<function>_part`, rename with `F2` |
+| Move functions to another file (C-O3) | select them, `ctrl-.` → **Move … to src/<function>.c** |
+| Copy a libmy function you call | `ctrl-.` on the call, or `alt-e l` |
+
 ## Updates
 
 The language server updates itself whenever Zed starts. The extension

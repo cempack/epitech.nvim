@@ -43,6 +43,19 @@ You also need `epiclang` for Banana's errors (the toolkit installs it).
 | Build | `Ctrl+Shift+B` (make, errors in Problems) |
 | Check before pushing | the Epitech icon in the sidebar, or **Epitech: Check the Whole Project** |
 
+## Restructure
+
+The same five refactorings exist in Neovim and Zed ([parity](parity.md)):
+
+| Do | How |
+|---|---|
+| Sync the header's prototypes | **Epitech: Sync the Header's Prototypes** |
+| Move a typedef, macro or prototype to the header (C-H1) | `Ctrl+.` on it |
+| Pass a struct by pointer, calls included (C-F7) | `Ctrl+.` on the parameter |
+| Extract statements into a function (C-F4) | select them, `Ctrl+.`, type the name |
+| Move functions to another file (C-O3) | select them, right-click → **Epitech: Move Functions to Another File** |
+| Copy a libmy function you call | `Ctrl+.` on the call, or **Epitech: Add libmy Functions** |
+
 ## If something's off
 
 - **No Banana errors?** Install `epiclang` (`epitech doctor` tells you how).

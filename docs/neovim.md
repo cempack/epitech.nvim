@@ -42,6 +42,20 @@ And a few commands: `:EpitechNew my_ls` (a whole project that passes Banana),
 `:EpitechLib my_strdup` (copy a libmy function in), `:EpitechHooks` (stop
 `git push` while a Major is left).
 
+## Restructure
+
+The same five refactorings exist in VS Code and Zed
+([parity](parity.md)):
+
+| Do | How |
+|---|---|
+| Sync the header's prototypes | `:EpitechSyncHeader` |
+| Move a typedef, macro or prototype to the header (C-H1) | `<leader>ca` on it |
+| Pass a struct by pointer, calls included (C-F7) | `<leader>ca` on the parameter |
+| Extract statements into a function (C-F4) | select them, `<leader>ca` (or `:'<,'>EpitechExtract name`) |
+| Move functions to another file (C-O3) | select them, `:'<,'>EpitechMoveTo src/x.c` |
+| Copy a libmy function you call | `<leader>ca` on the call, or `:EpitechLib` |
+
 ## If something's off
 
 - **No Banana errors?** `epiclang` isn't installed: run `epitech doctor`.

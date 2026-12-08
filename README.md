@@ -486,10 +486,13 @@ With LuaSnip:
 that works without Neovim: the same formatter, Banana's reports with the
 rule on hover, the hints, the fixes behind the light bulb (`(void)`,
 declarations, one statement per line, switch, const, static, macros,
-Makefiles), the meters, Criterion tests in the Testing view with coverage,
-`make` tasks, new projects and files, a sidebar with the whole-project
-check, and a getting-started walkthrough. Its README lists the commands and
-settings.
+Makefiles), the refactorings (sync the header's prototypes, move to the
+header, pass a struct by pointer, extract to a function, move functions to
+another file, add libmy functions), the meters, Criterion tests in the
+Testing view with coverage, `make` tasks, new projects and files, a sidebar
+with the whole-project check, and a getting-started walkthrough. Its README
+lists the commands and settings; [docs/vscode.md](docs/vscode.md) is the
+one-page guide.
 
 Install it with one line (it finds VS Code, VSCodium, Cursor and Windsurf,
 and offers clang-format 21 when yours is older), then it updates itself:
@@ -510,8 +513,18 @@ on Zed's own Node, so Zed gets the same Banana reports with the rule on
 hover, hints, fixes (code actions, `ctrl-.`), formatter, the function and
 depth meters as inlay hints, the snippets, and source actions to add a
 header or guard, set up `bootstrap/`, create a project, add a file to the
-Makefile, check the project or silence warnings. LSP can't ask for a macro's
-name, so C-G9 offers the suggested one (rename it with clangd).
+Makefile, check the project or silence warnings. The refactorings are code
+actions too: sync the header's prototypes, move to the header, pass a struct
+by pointer, extract to a function, move functions to another file, copy a
+libmy function you call. LSP can't ask for a name, so a new macro or
+function gets a suggested one (rename it with clangd).
+
+Zed extensions can't add commands, so the tools (new project, bootstrap,
+new file, header, libmy, sync header, check, make) are Zed tasks:
+`ctrl-shift-p` → `epitech` → Enter lists them (the installer aliases
+`epitech` to `task: spawn`), and `alt-e` shortcuts run them directly
+(`alt-e p` new project, `alt-e c` check, `alt-e m` make, `alt-e e` the list;
+[docs/zed.md](docs/zed.md) has them all).
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/zed/install.sh | bash
