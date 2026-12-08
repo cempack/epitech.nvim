@@ -87,6 +87,11 @@
         "category": "Epitech"
       },
       {
+        "command": "epitech.structPtr",
+        "title": "Pass a Struct by Pointer (C-F7)",
+        "category": "Epitech"
+      },
+      {
         "command": "epitech.moveToHeader",
         "title": "Move to the Header (C-H1)",
         "category": "Epitech"
@@ -336,6 +341,10 @@
         },
         {
           "command": "epitech.lib",
+          "when": "false"
+        },
+        {
+          "command": "epitech.structPtr",
           "when": "false"
         }
       ],

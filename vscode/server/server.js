@@ -922,8 +922,45 @@ async function addLibCall(uri, name) {
   }
 }
 
+// { file: edits } (fixes/edits.js shape) as an LSP workspace edit.
+function workspaceEdit(changes) {
+  const result = {};
+  for (const [file, edits] of Object.entries(changes)) {
+    result[uriOf(file)] = edits.map(toEdit);
+  }
+  return { changes: result };
+}
+
+function manualMessage(root, message, manual) {
+  if (manual.length === 0) {
+    connection.window.showInformationMessage(message);
+    return;
+  }
+  const places = manual.slice(0, 5).map((entry) => `${path.relative(root, entry.file)}:${entry.line + 1} `
+    + `(${entry.text})`).join(", ");
+  connection.window.showWarningMessage(`${message}; fix by hand: ${places}${manual.length > 5 ? "…" : ""}`);
+}
+
+async function structPtr(uri, row, index) {
+  const document = documents.get(uri);
+  const file = fileOf(uri);
+  if (!document || !file) {
+    return;
+  }
+  const root = project.root(file);
+  const result = src("fixes/struct_ptr").convert(document.getText().replace(/\n$/, ""), file, root, row, index,
+    readOpen);
+  if (!result) {
+    connection.window.showWarningMessage("Nothing to pass by pointer here anymore");
+    return;
+  }
+  await apply(`Pass ${result.name} by pointer`, workspaceEdit(result.changes));
+  manualMessage(root, `${result.name} is passed by pointer`, result.manual);
+}
+
 const COMMANDS = {
   "epitech.syncHeader": syncHeader,
+  "epitech.structPtr": structPtr,
   "epitech.lib": addLibCall,
   "epitech.moveToHeader": moveToHeader,
   "epitech.extractMacro": extractMacro,

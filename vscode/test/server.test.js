@@ -287,6 +287,26 @@ test("adds a missing libmy function from its call", async () => {
   assert.match(applied[0].changes[uriOf(file)][0].newText, /^#include "my.h"\n/);
 });
 
+test("passes a struct by pointer across files", async () => {
+  const root = subProject("shapes", {
+    "Makefile": "NAME = shapes\n",
+    "include/shapes.h": "#ifndef SHAPES_H_\n    #define SHAPES_H_\n\ntypedef struct point_s {\n    int x;\n} point_t;"
+      + "\n\nint get_x(point_t point);\n\n#endif\n",
+    "src/shapes.c": "#include \"shapes.h\"\n\nint get_x(point_t point)\n{\n    return point.x;\n}\n",
+    "src/main.c": "#include \"shapes.h\"\n\nint main(void)\n{\n    point_t p = {1};\n\n    return get_x(p);\n}\n",
+  });
+  const file = path.join(root, "src", "shapes.c");
+  open(file, fs.readFileSync(file, "utf8"));
+  const actions = await connection.sendRequest("textDocument/codeAction", { textDocument: { uri: uriOf(file) },
+    range: { start: { line: 2, character: 0 }, end: { line: 2, character: 0 } }, context: { diagnostics: [] } });
+  const pass = actions.find((action) => action.title === "Pass point by pointer (C-F7)");
+  assert.ok(pass, actions.map((action) => action.title).join(" | "));
+  applied.length = 0;
+  await connection.sendRequest("workspace/executeCommand", pass.command);
+  const files = Object.keys(applied[0].changes).map((uri) => path.basename(uri)).sort();
+  assert.deepStrictEqual(files, ["main.c", "shapes.c", "shapes.h"]);
+});
+
 test("Zed's copy of the snippets matches snippets/c.json", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
   assert.strictEqual(read("zed/snippets/c.json"), read("snippets/c.json"));

@@ -265,4 +265,74 @@ test("adding a missing libmy function from its call writes the same files", { sk
     assert.deepStrictEqual(snapshot(jsRoot), snapshot(luaRoot));
   });
 
+const POINT_PROJECT = {
+  "include/point.h": ["#ifndef POINT_H_", "    #define POINT_H_", "", "typedef struct point_s {", "    int x;",
+    "    int y;", "    char name[8];", "} point_t;", "", "int sum_point(point_t point);",
+    "point_t make_point(int x, int y);", "", "#endif"],
+  "src/point.c": ['#include "point.h"', "", "int sum_point(point_t point)", "{",
+    "    return point.x + point.y + get_weight(point);", "}", "", "void move_point(point_t point)", "{",
+    "    point.x++;", "    show(point);", "}", "", "int width(struct point_s point)", "{", "    return point.x;", "}", "",
+    "int show_point(point_t point)", "{", "    return point.y;", "}", "", "int name_of(point_t point)", "{",
+    "    return my_putstr(point.name);", "}", "", "int twice(point_t point)", "{", "    return width(point) * 2;", "}"],
+  "src/table.c": ['#include "point.h"', "", "int (*const SHOW[])(point_t) = {&show_point};"],
+  "src/main.c": ['#include "point.h"', "", "int main(void)", "{", "    point_t origin = make_point(0, 0);",
+    "    point_t *ptr = &origin;", "",
+    "    return sum_point(origin) + sum_point(make_point(1, 2)) + sum_point(*ptr) + width(origin);", "}"],
+};
+
+test("passing a struct by pointer edits the same files as the plugin", { skip: !hasNvim && "needs nvim" },
+  async () => {
+    await parser.init();
+    const structPtr = require("../src/fixes/struct_ptr");
+    const fixes = require("../src/fixes");
+    const { apply } = require("../src/fixes/edits");
+    const base = tempProject(POINT_PROJECT);
+    const file = path.join(base, "src/point.c");
+    const source = fs.readFileSync(file, "utf8").replace(/\n$/, "");
+    const rows = source.split("\n").map((_, row) => row);
+    const titles = (root, f, text) => rows.flatMap((row) => fixes.actions(text, { start: row, end: row },
+      { file: f, projectRoot: root }).filter((action) => action.rule === "C-F7").map((action) => `${row}|${action.title}`));
+    const expected = lua(`require("epitech").setup()
+      local buf = vim.fn.bufadd(${JSON.stringify(file)})
+      vim.fn.bufload(buf)
+      vim.bo[buf].filetype = "c"
+      local m = require("epitech.fixes.struct_ptr")
+      local result = { titles = {}, hints = {} }
+      for row = 0, vim.api.nvim_buf_line_count(buf) - 1 do
+        for _, action in ipairs(m.actions(buf, { start = { line = row, character = 0 }, ["end"] = { line = row, character = 0 } })) do
+          result.titles[#result.titles + 1] = row .. "|" .. action.title
+        end
+      end
+      local src = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\\n")
+      for _, d in ipairs(m.hints(src, ${JSON.stringify(file)}, { tree = require("epitech.ts").parse_string(src), root = ${JSON.stringify(base)} })) do
+        result.hints[#result.hints + 1] = d.lnum .. "|" .. d.message
+      end
+      return result`);
+    assert.deepStrictEqual(titles(base, file, source), expected.titles);
+    assert.deepStrictEqual(fixes.hints(source, { file, projectRoot: base }).filter((d) => d.code === "C-F7")
+      .map((d) => `${d.line}|${d.message}`), expected.hints);
+    assert.ok(expected.titles.length >= 2 && expected.hints.length >= 3, JSON.stringify(expected));
+
+    for (const [row, index] of [[2, 1], [13, 1]]) {
+      const luaRoot = copyProject(base);
+      const jsRoot = copyProject(base);
+      lua(`require("epitech").setup()
+        vim.notify = function() end
+        vim.fn.setqflist = function() end
+        local buf = vim.fn.bufadd(${JSON.stringify(path.join(luaRoot, "src/point.c"))})
+        vim.fn.bufload(buf)
+        vim.bo[buf].filetype = "c"
+        require("epitech.fixes.struct_ptr").convert(buf, ${row}, ${index})
+        vim.cmd("silent! wall!")
+        return true`);
+      const jsFile = path.join(jsRoot, "src/point.c");
+      const result = structPtr.convert(fs.readFileSync(jsFile, "utf8").replace(/\n$/, ""), jsFile, jsRoot, row, index);
+      for (const [target, edits] of Object.entries(result.changes)) {
+        fs.writeFileSync(target, apply(fs.readFileSync(target, "utf8"), edits));
+      }
+      assert.deepStrictEqual(snapshot(jsRoot), snapshot(luaRoot), `row ${row}`);
+      assert.strictEqual(result.manual.length > 0, row === 2, "the rvalue call is left for a manual fix");
+    }
+  });
+
 module.exports = { tempProject, copyProject, snapshot, HEADER, formatOptions };

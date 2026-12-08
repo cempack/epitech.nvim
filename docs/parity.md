@@ -20,7 +20,7 @@ Zed) and `vscode/test/` checks the JavaScript against the Lua.
 | `(void)` everywhere | ✓ project | ✓ file | ✓ file |
 | Sync header prototypes | ✓ `:EpitechSyncHeader` | ✓ command | ✓ source action, task |
 | Move to header (C-H1) | ✓ | ✓ | ✓ (asks the header with buttons) |
-| Pass struct by pointer (C-F7) | ✓ | missing | missing |
+| Pass struct by pointer (C-F7) | ✓ call sites from clangd, else git | ✓ call sites from git | ✓ call sites from git |
 | Extract to a function | ✓ | missing | missing |
 | Move functions to another file | ✓ `:EpitechMoveTo` | missing | missing |
 | libmy: add functions | ✓ `:EpitechLib` | ✓ command | ✓ task |

@@ -177,11 +177,61 @@ async function addLib() {
   libMessage(root, lib.add(root, picked.map((item) => item.label), formatOptions()));
 }
 
+// Applies { file: edits } (fixes/edits.js shape) as one WorkspaceEdit.
+async function applyChanges(changes) {
+  const edit = new vscode.WorkspaceEdit();
+  for (const [file, edits] of Object.entries(changes)) {
+    for (const change of edits) {
+      edit.replace(vscode.Uri.file(file), new vscode.Range(change.start.line, change.start.character,
+        change.end.line, change.end.character), change.newText);
+    }
+  }
+  return vscode.workspace.applyEdit(edit);
+}
+
+// Places left for the user ({ file, line, column, text }): a message, then
+// a list to jump to them.
+async function showManual(root, message, manual) {
+  const choice = await vscode.window.showWarningMessage(`${message}; ${manual.length} `
+    + `${manual.length === 1 ? "place" : "places"} to fix by hand`, "Show");
+  if (choice !== "Show") {
+    return;
+  }
+  const picked = await vscode.window.showQuickPick(manual.map((entry) => ({ label: entry.text,
+    description: `${path.relative(root, entry.file)}:${entry.line + 1}`, entry })), { placeHolder: message });
+  if (picked) {
+    const position = new vscode.Position(picked.entry.line, picked.entry.column);
+    await vscode.window.showTextDocument(vscode.Uri.file(picked.entry.file),
+      { selection: new vscode.Range(position, position) });
+  }
+}
+
+// The C-F7 action: the parameter becomes a pointer, prototypes and calls
+// follow.
+async function structPtr(uri, row, index) {
+  const document = await vscode.workspace.openTextDocument(uri);
+  const root = project.root(document.fileName);
+  const result = require("./fixes/struct_ptr").convert(document.getText().replace(/\n$/, ""), document.fileName,
+    root, row, index, readOpen);
+  if (!result) {
+    vscode.window.showWarningMessage("Nothing to pass by pointer here anymore");
+    return;
+  }
+  await applyChanges(result.changes);
+  const message = `${result.name} is passed by pointer`;
+  if (result.manual.length > 0) {
+    await showManual(root, message, result.manual);
+  } else {
+    vscode.window.showInformationMessage(message);
+  }
+}
+
 function register(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("epitech.syncHeader", syncHeader),
     vscode.commands.registerCommand("epitech.moveToHeader", moveToHeader),
     vscode.commands.registerCommand("epitech.lib", addLibCall),
+    vscode.commands.registerCommand("epitech.structPtr", structPtr),
     vscode.commands.registerCommand("epitech.addLib", addLib),
   );
 }

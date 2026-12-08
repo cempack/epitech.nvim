@@ -51,6 +51,7 @@ static int parse_args(int ac, char **av)          13/20 lines · 2/4 args
 | C-C1 | a long `if`/`else if` chain on one variable → `switch` |
 | C-A1 | `char *str` → `char const *str`, in the header's prototype too |
 | C-A4 | `static`, and the prototype removed from the header |
+| C-F7 | a struct passed by value → `T const *x`, `x.f` → `x->f`, the prototypes and the calls (`&p`) follow; calls that can't take `&` are listed to fix by hand |
 | C-H1 | a typedef, struct, macro or prototype in a `.c` → the header's guard (`include/<file>.h` or the project header), with the `#include`; a static prototype → the definition moved above its first use |
 | C-G9 | a number → a macro in the project header (suggests a name, reuses one that exists) |
 | Makefile | one `SRC +=` per file when a line is too long, trailing spaces, the header |

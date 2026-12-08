@@ -361,7 +361,7 @@ function subProject(name, files) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), text);
   }
-  spawnSync("git", ["add", "-A"], { cwd: root });
+  spawnSync("git", ["add", "-A", "."], { cwd: root });
   return root;
 }
 
@@ -417,6 +417,29 @@ test("adds libmy functions from a pick and from a call", async () => {
   await fake.registry.commands[add.command.command](...add.command.arguments);
   assert.ok(fs.existsSync(path.join(root, "lib", "my", `${names[1]}.c`)), names[1]);
   assert.match(fs.readFileSync(path.join(root, "src", "main.c"), "utf8"), /^#include "my.h"\n/);
+});
+
+const STRUCT_PROJECT = {
+  "Makefile": "NAME = shapes\n",
+  "include/shapes.h": "#ifndef SHAPES_H_\n    #define SHAPES_H_\n\ntypedef struct point_s {\n    int x;\n} point_t;\n\n"
+    + "int get_x(point_t point);\n\n#endif\n",
+  "src/shapes.c": "#include \"shapes.h\"\n\nint get_x(point_t point)\n{\n    return point.x;\n}\n",
+  "src/main.c": "#include \"shapes.h\"\n\nint main(void)\n{\n    point_t p = {1};\n\n    return get_x(p);\n}\n",
+};
+
+test("passes a struct by pointer across files", async () => {
+  const root = subProject("shapes", STRUCT_PROJECT);
+  const document = fake.readDocument(path.join(root, "src", "shapes.c"));
+  const actions = fake.registry.codeActions[0].provideCodeActions(document, new fake.vscode.Range(2, 0, 2, 0),
+    { diagnostics: [] });
+  const pass = actions.find((action) => action.title === "Pass point by pointer (C-F7)");
+  assert.ok(pass, actions.map((action) => action.title).join(" | "));
+  fake.registry.applied = [];
+  await fake.registry.commands[pass.command.command](...pass.command.arguments);
+  const texts = fake.registry.applied[0].edits.map((change) => `${path.basename(change.uri.fsPath)}:${change.text}`)
+    .sort();
+  assert.deepStrictEqual(texts, ["main.c:&", "shapes.c:->", "shapes.c:point_t const *point",
+    "shapes.h:point_t const *point"]);
 });
 
 test("without the C parser, every command is still there", async () => {
