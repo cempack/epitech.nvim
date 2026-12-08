@@ -296,9 +296,9 @@ test("the extension updates itself from the latest release", async () => {
   fake.vscode.commands.executeCommand = async (...args) => {
     executed.push(args);
   };
-  update.setFetch(async (url) => (url === update.LATEST
-    ? { ok: true, json: async () => ({ tag_name: "vscode-v9.9.9",
-      assets: [{ name: "epitech.vsix", browser_download_url: "https://example/epitech.vsix" }] }) }
+  update.setFetch(async (url) => (url === update.RELEASES
+    ? { ok: true, json: async () => [{ tag_name: "vscode-v9.9.9",
+      assets: [{ name: "epitech.vsix", browser_download_url: "https://example/epitech.vsix" }] }] }
     : { ok: true, arrayBuffer: async () => Buffer.from("vsix") }));
   const updateContext = { ...context, extension: { packageJSON: { version: "0.1.0" } } };
   await extension.checkForUpdates(updateContext, false);

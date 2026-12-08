@@ -168,6 +168,12 @@ test("update: versions and releases", () => {
     assets: [{ name: "epitech.vsix", browser_download_url: "https://x/epitech.vsix" }] }),
   { version: "0.1.7", url: "https://x/epitech.vsix" });
   assert.strictEqual(update.parseRelease({ tag_name: "v1.0" }), undefined);
+  // The highest vscode-v release with a .vsix, whatever GitHub calls latest.
+  const vsix = (tag) => ({ tag_name: tag, assets: [{ name: "epitech.vsix", browser_download_url: tag }] });
+  assert.strictEqual(update.pickRelease([{ tag_name: "zed-v1.0", assets: [] }, vsix("vscode-v0.1.9"),
+    vsix("vscode-v0.1.12"), { ...vsix("vscode-v0.2.0"), draft: true }, { tag_name: "vscode-v0.3.0", assets: [] }])
+    .version, "0.1.12");
+  assert.strictEqual(update.pickRelease([]), undefined);
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-home-"));
   assert.strictEqual(update.managedByDump(home), false);
   fs.mkdirSync(path.join(home, ".local", "bin"), { recursive: true });

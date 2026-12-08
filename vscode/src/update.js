@@ -8,7 +8,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const LATEST = "https://api.github.com/repos/cempack/epitech.nvim/releases/latest";
+const RELEASES = "https://api.github.com/repos/cempack/epitech.nvim/releases?per_page=50";
 const PAGE = "https://github.com/cempack/epitech.nvim/releases/latest";
 const DIRECT = "https://github.com/cempack/epitech.nvim/releases/latest/download/epitech.vsix";
 
@@ -42,12 +42,26 @@ function parseRelease(json) {
   return { version: match[1], url: asset ? asset.browser_download_url : DIRECT };
 }
 
+// The highest vscode-v release holding epitech.vsix, from GitHub's release
+// list: "latest" is whatever was marked last, which may not be one.
+function pickRelease(list) {
+  let best;
+  for (const json of Array.isArray(list) ? list : []) {
+    const release = json.draft || json.prerelease ? undefined : parseRelease(json);
+    if (release && (json.assets || []).some((item) => item.name === "epitech.vsix")
+      && (!best || newer(release.version, best.version))) {
+      best = release;
+    }
+  }
+  return best;
+}
+
 async function latest() {
-  const response = await fetchImpl(LATEST, { headers: { Accept: "application/vnd.github+json" } });
+  const response = await fetchImpl(RELEASES, { headers: { Accept: "application/vnd.github+json" } });
   if (!response.ok) {
     throw new Error(`GitHub answered ${response.status}`);
   }
-  return parseRelease(await response.json());
+  return pickRelease(await response.json());
 }
 
 // Downloads the .vsix into a temporary file and returns its path.
@@ -66,4 +80,4 @@ function managedByDump(home = os.homedir()) {
   return fs.existsSync(path.join(home, ".local", "bin", "epitech-upgrade"));
 }
 
-module.exports = { LATEST, PAGE, newer, parseRelease, latest, download, managedByDump, setFetch };
+module.exports = { pickRelease, RELEASES, PAGE, newer, parseRelease, latest, download, managedByDump, setFetch };
