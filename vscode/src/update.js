@@ -1,6 +1,6 @@
 // Updates of the extension itself: the latest release of cempack/epitech.nvim
 // tagged vscode-v<version> holds epitech.vsix. epitech-toolkit installs
-// that weekly (epitech-upgrade); an extension installed by hand checks for
+// that weekly (epitech upgrade); an extension installed by hand checks for
 // itself and installs the new .vsix when asked.
 "use strict";
 
@@ -75,9 +75,11 @@ async function download(url) {
   return file;
 }
 
-// Whether epitech-toolkit manages this machine (its updater is installed).
+// Whether epitech-toolkit manages this machine: its epitech command is
+// installed (older installs had only the bash epitech-upgrade).
 function managedByDump(home = os.homedir()) {
-  return fs.existsSync(path.join(home, ".local", "bin", "epitech-upgrade"));
+  const bin = path.join(home, ".local", "bin");
+  return fs.existsSync(path.join(bin, "epitech")) || fs.existsSync(path.join(bin, "epitech-upgrade"));
 }
 
 module.exports = { pickRelease, RELEASES, PAGE, newer, parseRelease, latest, download, managedByDump, setFetch };

@@ -143,7 +143,7 @@ Elsewhere: `pipx install clang-format`, and epiclang from Epitech's dump.
 **Updates.** Once a day the extension looks for a newer release; **Update
 now** installs it in place (then reload the window). **Epitech: Check for
 Updates** does it on demand, and `epitech.updates.check` turns the daily
-check off. With epitech-toolkit, `epitech-upgrade` also updates it every
+check off. With epitech-toolkit, `epitech upgrade` also updates it every
 week; without it, the update message offers the installer, which brings
 epiclang, clang-format and the rest (Arch and Ubuntu).
 

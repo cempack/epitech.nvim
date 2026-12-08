@@ -186,8 +186,11 @@ test("update: versions and releases", () => {
   const home = tempDir("epitech-home-");
   assert.strictEqual(update.managedByDump(home), false);
   fs.mkdirSync(path.join(home, ".local", "bin"), { recursive: true });
-  fs.writeFileSync(path.join(home, ".local", "bin", "epitech-upgrade"), "");
+  fs.writeFileSync(path.join(home, ".local", "bin", "epitech"), "");
   assert.strictEqual(update.managedByDump(home), true);
+  fs.rmSync(path.join(home, ".local", "bin", "epitech"));
+  fs.writeFileSync(path.join(home, ".local", "bin", "epitech-upgrade"), "");
+  assert.strictEqual(update.managedByDump(home), true, "an install from before the binary");
   fs.rmSync(home, { recursive: true });
 });
 

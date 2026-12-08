@@ -1239,9 +1239,9 @@ async function checkForUpdates(context, silent) {
     return;
   }
   const dump = update.managedByDump();
-  const choices = dump ? ["Update now", "Run epitech-upgrade"] : ["Update now", "Install all the tools"];
+  const choices = dump ? ["Update now", "Run epitech upgrade"] : ["Update now", "Install all the tools"];
   const message = dump
-    ? `Epitech extension ${release.version} is out (you have ${current}). epitech-upgrade installs it weekly, or now.`
+    ? `Epitech extension ${release.version} is out (you have ${current}). epitech upgrade installs it weekly, or now.`
     : `Epitech extension ${release.version} is out (you have ${current}).`;
   const choice = await vscode.window.showInformationMessage(message, ...choices);
   if (choice === "Update now") {
@@ -1265,10 +1265,10 @@ async function checkForUpdates(context, silent) {
         vscode.commands.executeCommand("workbench.action.reloadWindow");
       }
     });
-  } else if (choice === "Run epitech-upgrade") {
-    const terminal = vscode.window.createTerminal("epitech-upgrade");
+  } else if (choice === "Run epitech upgrade") {
+    const terminal = vscode.window.createTerminal("epitech upgrade");
     terminal.show();
-    terminal.sendText("epitech-upgrade");
+    terminal.sendText("epitech upgrade");
   } else if (choice === "Install all the tools") {
     // epitech-toolkit would install epiclang, clang-format, Criterion…
     // and keep this extension current; it runs on Arch and Ubuntu.
