@@ -140,7 +140,7 @@ function indentContinuations(lines, comments) {
   let previousNew;
   let previousAligned;
   return lines.map((line, index) => {
-    if (line === "" || comments.has(index + 1) || /^\s*#/.test(line)) {
+    if (line === "" || comments.has(index + 1) || /^[ \t\n\v\f\r]*#/.test(line)) {
       return line;
     }
     const indent = line.match(/^ */)[0].length;
@@ -278,7 +278,7 @@ function flattenContinuations(lines, comments, root) {
     let usable = true;
     for (let row = unit.first; row <= unit.last; row++) {
       const line = lines[row - 1];
-      if (claimed.has(row) || comments.has(row) || /^\s*#/.test(line) || /\\$/.test(line)) {
+      if (claimed.has(row) || comments.has(row) || /^[ \t\n\v\f\r]*#/.test(line) || /\\$/.test(line)) {
         usable = false;
       }
     }
@@ -330,17 +330,17 @@ function keepCommentPrefix(lines, comments) {
   const result = lines.slice();
   let i = 1;
   while (i <= result.length) {
-    if (comments.has(i) && /^\s*\/\*/.test(result[i - 1])) {
+    if (comments.has(i) && /^[ \t\n\v\f\r]*\/\*/.test(result[i - 1])) {
       let last = i;
       let double = false;
-      while (comments.has(last + 1) && !/\*\/\s*$/.test(result[last - 1])) {
+      while (comments.has(last + 1) && !/\*\/[ \t\n\v\f\r]*$/.test(result[last - 1])) {
         last++;
-        double = double || /^\s*\*\*/.test(result[last - 1]);
+        double = double || /^[ \t\n\v\f\r]*\*\*/.test(result[last - 1]);
       }
       if (double) {
         for (let row = i + 1; row <= last; row++) {
-          const match = result[row - 1].match(/^(\s*)\*( .*)$/);
-          if (match && !/^\s*\*\*/.test(result[row - 1])) {
+          const match = result[row - 1].match(/^([ \t\n\v\f\r]*)\*( .*)$/);
+          if (match && !/^[ \t\n\v\f\r]*\*\*/.test(result[row - 1])) {
             result[row - 1] = match[1] + "**" + match[2];
           }
         }
@@ -369,7 +369,7 @@ function normalizeFunctionBlankLines(lines, comments, root) {
     const firstRow = body.startPosition.row;
     const lastRow = body.endPosition.row;
     for (let row = firstRow + 2; row <= lastRow; row++) {
-      if (/^\s*$/.test(lines[row - 1]) && !comments.has(row)) {
+      if (/^[ \t\n\v\f\r]*$/.test(lines[row - 1]) && !comments.has(row)) {
         drop.add(row);
       }
     }

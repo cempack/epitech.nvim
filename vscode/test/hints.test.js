@@ -76,6 +76,31 @@ test("Makefile checks match the plugin's", { skip: !hasNvim && "needs nvim" }, (
   });
 });
 
+test("Makefile checks on non-ASCII text match the plugin's", { skip: !hasNvim && "needs nvim" }, () => {
+  // Columns are bytes in Neovim and UTF-16 units here: compare the rest.
+  const header = "##\n## EPITECH PROJECT, 2026\n## demo\n## File description:\n## Makefile\n##\n";
+  const texts = [
+    header + "all: " + "日".repeat(40) + "\n",
+    header + "all: " + "é".repeat(70) + "\n",
+    header + "all:\u00a0\n",
+  ];
+  const expected = lua(`local m = require("epitech.hints.makefile")
+    local result = {}
+    for i, text in ipairs(vim.json.decode(${JSON.stringify(JSON.stringify(texts))})) do
+      local list = {}
+      for _, d in ipairs(m.run(text, "Makefile", { tab_width = 8 })) do
+        list[#list + 1] = table.concat({ d.lnum, d.code, d.message }, "|")
+      end
+      result[i] = list
+    end
+    return result`);
+  texts.forEach((text, i) => {
+    const actual = makefile.check(text).map((d) => [d.line, d.code, d.message].join("|"));
+    assert.deepStrictEqual(actual, expected[i], JSON.stringify(text.slice(-20)));
+  });
+  assert.deepStrictEqual(expected[0], ["6|C-F3|C-F3 86/80 columns"]);
+});
+
 test("the static hint asks git which functions other files use", async () => {
   await parser.init();
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-")));
