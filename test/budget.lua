@@ -170,4 +170,31 @@ h.assert_equal(vim.wo[win].winbar, "", "no winbar in lualine mode")
 h.assert_equal(require("epitech").file_budget(), "functions 10/10 · non-static 6/5", "lualine component")
 cleanup()
 
+-- :bdelete closes the buffers' debounce timers (meters, hints, Makefiles).
+local function timer_count()
+  local count = 0
+  vim.uv.walk(function(handle)
+    if handle:get_type() == "timer" and not handle:is_closing() then
+      count = count + 1
+    end
+  end)
+  return count
+end
+require("epitech.hints").setup(config.setup())
+require("epitech.hints.makefile").setup(config.options)
+local function schedule_all(b)
+  budget.schedule(b)
+  require("epitech.hints").schedule(b)
+  require("epitech.hints.makefile").schedule(b)
+end
+-- The buffer :bdelete goes back to already has its timers.
+local other = h.buffer("/tmp/epitech_budget_other.c", { "int g(void)", "{", "    return 0;", "}" })
+schedule_all(other)
+local before = timer_count()
+local scratch = h.buffer("/tmp/epitech_budget_timers.c", { "int f(void)", "{", "    return 0;", "}" })
+schedule_all(scratch)
+h.assert_equal(timer_count(), before + 3, "three timers")
+vim.cmd("bdelete! " .. scratch)
+h.assert_equal(timer_count(), before, "closed by :bdelete")
+
 print("Epitech budget tests passed")

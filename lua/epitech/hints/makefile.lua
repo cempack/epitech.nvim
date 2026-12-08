@@ -148,7 +148,8 @@ function M.setup(options)
       end
     end,
   })
-  vim.api.nvim_create_autocmd("BufWipeout", {
+  -- :bdelete unloads without wiping: the timer goes either way.
+  vim.api.nvim_create_autocmd({ "BufUnload", "BufWipeout" }, {
     group = group,
     callback = function(args)
       if timers[args.buf] then
