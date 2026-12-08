@@ -176,6 +176,26 @@ else
 end
 h.assert_equal(project.state(dir).header, "include/demo.h", "project header remembered")
 
+-- A program named my shares include/my.h with its libmy: one header with
+-- both. A name starting with a digit gets a valid Criterion suite name.
+local my = require("epitech.scaffold").templates("my")
+h.assert_equal(vim.list_slice(my["include/my.h"], 7), { "", "#ifndef MY_H_", "    #define MY_H_",
+  '    #define PROGRAM_NAME "my"', "    #define EXIT_ERROR 84", "", "int print_error(char const *subject);",
+  "int print_error_message(char const *message);", "int my_strlen(char const *str);", "", "#endif" },
+  "my.h keeps libmy's prototypes")
+h.assert_equal(require("epitech.scaffold").templates("42sh")["tests/test_42sh.c"][11], "Test(test_42sh, placeholder)",
+  "suite name of 42sh")
+if cc then
+  local my_dir = vim.fn.tempname()
+  for path, lines in pairs(my) do
+    vim.fn.mkdir(vim.fs.dirname(my_dir .. "/" .. path), "p")
+    vim.fn.writefile(lines, my_dir .. "/" .. path)
+  end
+  local built = vim.system({ "make", "-C", my_dir, "CC=" .. cc, "CFLAGS=-Wall -Wextra -Werror" }, { text = true }):wait()
+  assert(built.code == 0, "a program named my builds: " .. built.stdout .. built.stderr)
+  vim.fn.delete(my_dir, "rf")
+end
+
 -- debug_cflags = "": no debug rule.
 require("epitech.config").setup({ scaffold = { debug_cflags = "" } })
 local no_debug = require("epitech.scaffold").makefile("demo", { "src/main.c" }, { "tests/test_demo.c" })

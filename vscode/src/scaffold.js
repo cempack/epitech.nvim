@@ -218,6 +218,11 @@ function templates(name, ldlibs, options = DEFAULTS, formatOptions = { styleFile
   if (errors) {
     projectHeader.push(`    #define PROGRAM_NAME "${name}"`, "    #define EXIT_ERROR 84", "",
       "int print_error(char const *subject);", "int print_error_message(char const *message);");
+    // A program named my: its header is libmy's include/my.h too, so it
+    // keeps libmy's prototypes.
+    if (b === "my") {
+      projectHeader.push(...resolveLib(ERROR_FILE_LIB).map((fn) => catalog()[fn].prototype));
+    }
   }
   projectHeader.push("", "#endif");
   files[`include/${b}.h`] = projectHeader;
@@ -227,8 +232,10 @@ function templates(name, ldlibs, options = DEFAULTS, formatOptions = { styleFile
     files["src/main.c"] = cHeader(name, "Entry point").concat(["", `#include "${b}.h"`, "", "int main(void)", "{",
       "    return 0;", "}"]);
   }
+  // The suite name is a C identifier: 42sh's is test_42sh.
+  const suite = b.replace(/[^A-Za-z0-9_]/g, "_").replace(/^(?=\d)/, "test_");
   files[`tests/test_${b}.c`] = cHeader(name, "Unit tests").concat(["", "#include <criterion/criterion.h>",
-    `#include "${b}.h"`, "", `Test(${b.replace(/[^A-Za-z0-9_]/g, "_")}, placeholder)`, "{", "    cr_assert_eq(1, 1);", "}"]);
+    `#include "${b}.h"`, "", `Test(${suite}, placeholder)`, "{", "    cr_assert_eq(1, 1);", "}"]);
   // A .gitignore line starting with # is a comment: \#*# is the pattern.
   files[".gitignore"] = ["*.o", "*.a", "*.so", "*.gcda", "*.gcno", "vgcore.*", "*~", "\\#*#", name, "unit_tests"];
   return files;

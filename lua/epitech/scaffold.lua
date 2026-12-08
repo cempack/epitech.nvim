@@ -244,6 +244,13 @@ function M.templates(name, ldlibs)
       "int print_error(char const *subject);",
       "int print_error_message(char const *message);",
     })
+    -- A program named my: its header is libmy's include/my.h too, so it
+    -- keeps libmy's prototypes.
+    if base == "my" then
+      for _, fn in ipairs(lib.resolve(M.ERROR_FILE_LIB)) do
+        project_header[#project_header + 1] = lib.catalog()[fn].prototype
+      end
+    end
   end
   vim.list_extend(project_header, { "", "#endif" })
   files["include/" .. base .. ".h"] = project_header
@@ -262,12 +269,17 @@ function M.templates(name, ldlibs)
     })
   end
 
+  -- The suite name is a C identifier: 42sh's is test_42sh.
+  local suite = base:gsub("[^%w_]", "_")
+  if suite:match("^%d") then
+    suite = "test_" .. suite
+  end
   files["tests/test_" .. base .. ".c"] = vim.list_extend(c_header(name, "Unit tests"), {
     "",
     "#include <criterion/criterion.h>",
     '#include "' .. base .. '.h"',
     "",
-    "Test(" .. base:gsub("[^%w_]", "_") .. ", placeholder)",
+    "Test(" .. suite .. ", placeholder)",
     "{",
     "    cr_assert_eq(1, 1);",
     "}",

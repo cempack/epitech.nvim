@@ -13,6 +13,8 @@ const cases = [
   ["my_ls", []],
   ["my_hunter", ["-lcsfml-graphics", "-lcsfml-window", "-lcsfml-system", "-lcsfml-audio", "-lm", "-lncurses"]],
   ["libmy.a", ["-lm"]],
+  ["my", []],
+  ["42sh", []],
 ];
 
 test("new projects match the Neovim plugin's", { skip: !hasNvim && "needs nvim" }, async () => {

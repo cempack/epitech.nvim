@@ -1054,6 +1054,8 @@ Per feature: what it does, its commands and keys, its config keys, and its requi
 
 - **Move to header keeps shared lines and sees table uses** (bug hunt): the C-H1 fix removes whole rows, so `struct s {int a;}; int g;` took `int g;` with it; an item sharing its first or last row with other code now gets no action, and its hint adds `(no automatic fix: it shares its line with other code)`. The static-prototype fix only counted function definitions as uses, so a file-scope table above the definition (`static void (*const TABLE[])(void) = {&one};`) was missed and the prototype was simply deleted, which doesn't compile: every top-level item but the prototype itself now counts. Tested in `test/move_header.lua`. Commit `fix: move header items only when they own their lines`.
 
+- **Project names `my` and `42sh`** (bug hunt): for a program named `my`, libmy's `include/my.h` was overwritten by the project header, so `print_error.c` called an undeclared `my_strlen`; the project header now also carries libmy's prototypes in that case. A name starting with a digit gave `Test(42sh, placeholder)`, which isn't an identifier: the suite becomes `test_42sh`. Lua and `vscode/src/scaffold.js`. Tested in `test/scaffold.lua` (the `my` project builds with `-Werror`) and `vscode/test/scaffold.test.js` (both names against the Lua). Commit `fix: scaffold projects named my or starting with a digit`.
+
 ## 14. Not in scope
 
 Considered and not picked: a habit tracker for broken rules, a guard for the other unsupported syntax (`__attribute__`, `\e`, `#if` in `.c` files), a fix that moves comments out of functions, a forbidden-functions checker, Valgrind results in quickfix, a Criterion test runner and a review by a local model. Don't build them unless Elliot asks.
