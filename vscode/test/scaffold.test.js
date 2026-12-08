@@ -28,6 +28,29 @@ test("new projects match the Neovim plugin's", { skip: !hasNvim && "needs nvim" 
   assert.deepStrictEqual(scaffold.templates("demo", undefined, options), expected, "options");
 });
 
+test("bootstraps match the Neovim plugin's", { skip: !hasNvim && "needs nvim" }, () => {
+  assert.deepStrictEqual(scaffold.bootstrapTemplates(), lua(`require("epitech").setup()
+    return require("epitech.scaffold").bootstrap_templates()`));
+  const options = { ...scaffold.DEFAULTS, cflags: "-Wall", debug_cflags: "", cc: "gcc" };
+  assert.deepStrictEqual(scaffold.bootstrapTemplates(options), lua(`require("epitech").setup({ scaffold = {
+    cflags = "-Wall", debug_cflags = "", cc = "gcc" } }) return require("epitech.scaffold").bootstrap_templates()`),
+  "options");
+});
+
+test("createBootstrap keeps what's there and refuses a set-up bootstrap", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-"));
+  fs.mkdirSync(path.join(dir, "bootstrap"));
+  fs.writeFileSync(path.join(dir, "bootstrap", "notes.txt"), "mine\n");
+  assert.deepStrictEqual(scaffold.createBootstrap(dir), ["bootstrap/.gitignore", "bootstrap/Makefile",
+    "bootstrap/include/bootstrap.h", "bootstrap/src/main.c"]);
+  assert.strictEqual(fs.readFileSync(path.join(dir, "bootstrap", "notes.txt"), "utf8"), "mine\n");
+  assert.strictEqual(scaffold.createBootstrap(dir), undefined);
+  assert.strictEqual(scaffold.createBootstrap(dir, scaffold.DEFAULTS, true).length, 4);
+  assert.strictEqual(scaffold.bootstrapParent(path.join(dir, "bootstrap")), dir);
+  assert.strictEqual(scaffold.bootstrapParent(dir), dir);
+  fs.rmSync(dir, { recursive: true });
+});
+
 test("library flags are deduplicated in order", () => {
   assert.deepStrictEqual(scaffold.libraryFlags([1, 0]),
     ["-lcsfml-graphics", "-lcsfml-window", "-lcsfml-system", "-lcsfml-audio"]);

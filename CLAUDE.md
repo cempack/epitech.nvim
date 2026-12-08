@@ -77,7 +77,7 @@ lua/epitech/
   fixes/macro.lua  fixes/static.lua  fixes/move_header.lua  fixes/makefile.lua
   header_sync.lua     :EpitechSyncHeader
   makefile.lua        Makefile edits (SRC += …)
-  scaffold.lua        :EpitechNew, :EpitechNewFile
+  scaffold.lua        :EpitechNew, :EpitechBootstrap, :EpitechNewFile
   split.lua           :EpitechMoveTo
   check.lua           :EpitechCheck and its CI mode
   hooks.lua           :EpitechHooks, :EpitechLazygit
@@ -1037,6 +1037,8 @@ Per feature: what it does, its commands and keys, its config keys, and its requi
 ---
 - **CSFML 3 headers in the clangd fix (`lua/epitech/clangd.lua`)**: CSFML 3 keeps its headers in `CSFML/<Module>/…` (§6.7), and `header()` only mapped `SFML/<Module>/…`, so on a current install clangd's `<CSFML/Graphics/RenderWindow.h>` went through unchanged. The pattern is now `^(C?SFML)/(%a+)/` and keeps the prefix. `test/clangd.lua` covers both layouts. Commit `fix: map CSFML 3's sub-headers to their module header`.
 - **Coverage from clang builds (`lua/epitech/tests.lua`, `vscode/src/extension.js`)**: gcovr reads `.gcda` files with GCC's gcov, which fails on clang's, and the Makefile `:EpitechNew` writes uses `CC = epiclang` (clang): coverage signs never showed for those projects. `M.gcovr()` runs gcovr, and when it fails, again with `--gcov-executable "llvm-cov gcov"` (no `vim.fn` in that fast callback: without llvm-cov the retry just fails). The extension does the same. clang counts a closing brace as a line where gcc doesn't, so `test/tests.lua`'s clang case checks lines, not the count. Commit `fix: read coverage from clang builds through llvm-cov`.
+
+- **`:EpitechBootstrap` (`scaffold.lua`)**, Elliot's request: setting up a bootstrap meant `cd bootstrap/` and `:EpitechNew`, which wrote a whole project (tests, error file, libmy). `BOOTSTRAP`, `bootstrap_makefile()` (`CC`, `CPPFLAGS = -I./include`, `CFLAGS` from `scaffold.cflags` and `scaffold.debug_cflags` since nothing grades it, an empty `LDLIBS =` to fill in, `all clean fclean re`), `bootstrap_templates()` (Makefile, `include/bootstrap.h`, `src/main.c`, a `.gitignore` of its own for `*.o`, `vgcore.*` and the binary, so the project's `.gitignore` isn't touched), `bootstrap_parent(source)` (the project root, or the folder above when that root is `bootstrap/`), `bootstrap(dir, force)` (keeps files already there, refuses once a Makefile exists unless `!`, remembers `include/bootstrap.h`, opens `src/main.c`), `bootstrap_command(force)`. Keymap `scaffold.bootstrap_keymap` = `<leader>cb`. The VS Code extension has **Epitech: New Bootstrap** (`scaffold.bootstrapTemplates`, `createBootstrap`, `bootstrapParent`; also on Explorer folders). epi (cempack/epi) writes the same files when it clones a project with a bootstrap: keep the two in step. Tested in `test/scaffold.lua` (files, formatter, Makefile checks, a build whose products git ignores, from inside `bootstrap/`, `!`), `vscode/test/scaffold.test.js` (against the Lua) and `extension.test.js`. Commit `feat: set up a light bootstrap/ with :EpitechBootstrap`.
 
 ## 14. Not in scope
 

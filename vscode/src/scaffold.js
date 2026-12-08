@@ -249,6 +249,65 @@ function create(dir, name, ldlibs, options = DEFAULTS, formatOptions, force = fa
   return Object.keys(files).sort();
 }
 
+// Bootstraps ------------------------------------------------------------------
+
+// A bootstrap/, as scaffold.lua's bootstrap_templates: scratch work for the
+// subject's exercises, a program and nothing else (no tests, no error file,
+// no libmy), with debug information and its own .gitignore.
+const BOOTSTRAP = "bootstrap";
+
+function bootstrapMakefile(options = DEFAULTS) {
+  const cflags = `${options.cflags} ${options.debug_cflags}`.trim();
+  const lines = ["##", `## EPITECH PROJECT, ${year()}`, `## ${BOOTSTRAP}`, "## File description:", "## Makefile", "##", "",
+    `CC = ${options.cc}`, "", "CPPFLAGS = -I./include", ""];
+  if (cflags !== "") {
+    lines.push(`CFLAGS = ${cflags}`, "");
+  }
+  lines.push("LDLIBS =", "", `NAME = ${BOOTSTRAP}`, "", "SRC = src/main.c", "", "OBJ = $(SRC:.c=.o)", "",
+    "all: $(NAME)", "", "$(NAME): $(OBJ)", "\t$(CC) -o $(NAME) $(OBJ) $(LDLIBS)", "", "clean:", "\trm -f $(OBJ)", "",
+    "fclean: clean", "\trm -f $(NAME)", "", "re: fclean $(NAME)", "", ".PHONY: all clean fclean re");
+  return lines;
+}
+
+// { path relative to bootstrap/: lines }.
+function bootstrapTemplates(options = DEFAULTS) {
+  const guard = header.guardName(`${BOOTSTRAP}.h`);
+  return {
+    Makefile: bootstrapMakefile(options),
+    [`include/${BOOTSTRAP}.h`]: cHeader(BOOTSTRAP, "Declarations for the bootstrap").concat(["", `#ifndef ${guard}`,
+      `    #define ${guard}`, "", "#endif"]),
+    "src/main.c": cHeader(BOOTSTRAP, "Entry point").concat(["", `#include "${BOOTSTRAP}.h"`, "", "int main(void)", "{",
+      "    return 0;", "}"]),
+    ".gitignore": ["*.o", "vgcore.*", BOOTSTRAP],
+  };
+}
+
+// The project a bootstrap/ belongs to, from a project root: the folder
+// above when the root is the bootstrap/ itself.
+function bootstrapParent(root) {
+  return path.basename(root) === BOOTSTRAP ? path.dirname(root) : root;
+}
+
+// Writes <dir>/bootstrap/, keeping files already there unless force. Refuses
+// (undefined) when it has a Makefile, unless force. Returns the files
+// written, relative to dir.
+function createBootstrap(dir, options = DEFAULTS, force = false) {
+  const bdir = path.join(dir, BOOTSTRAP);
+  if (fs.existsSync(path.join(bdir, "Makefile")) && !force) {
+    return undefined;
+  }
+  const written = [];
+  for (const [relative, lines] of Object.entries(bootstrapTemplates(options))) {
+    const file = path.join(bdir, relative);
+    if (force || !fs.existsSync(file)) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, lines.join("\n") + "\n");
+      written.push(`${BOOTSTRAP}/${relative}`);
+    }
+  }
+  return written.sort();
+}
+
 // The Makefile ---------------------------------------------------------------
 
 function assignments(lines, variable) {
@@ -326,5 +385,6 @@ function sourceVariable(relative, makefileLines) {
 
 module.exports = {
   DEFAULTS, LIBRARIES, libraryFlags, makefile, base, errorFile, catalog, resolveLib, libTemplates, templates,
-  create, assignments, addSource, newFile, sourceVariable, ERROR_FILE_LIB,
+  create, assignments, addSource, newFile, sourceVariable, ERROR_FILE_LIB, BOOTSTRAP, bootstrapMakefile,
+  bootstrapTemplates, bootstrapParent, createBootstrap,
 };

@@ -244,6 +244,24 @@ test("creates a new project and a new file", async () => {
   assert.match(fs.readFileSync(path.join(project, "Makefile"), "utf8"), /src\/print_error.c \\\n\t\tsrc\/parse_args.c\n/);
 });
 
+test("sets up bootstrap/ from the project or from inside it", async () => {
+  const repo = path.join(dir, "organized");
+  fs.mkdirSync(repo);
+  spawnSync("git", ["init", "-q"], { cwd: repo });
+  fake.vscode.window.activeTextEditor = undefined;
+  fake.vscode.workspace.workspaceFolders = [{ uri: fake.vscode.Uri.file(repo) }];
+  await fake.registry.commands["epitech.newBootstrap"]();
+  const main = path.join(repo, "bootstrap", "src", "main.c");
+  assert.strictEqual(fake.registry.shown.fsPath, main);
+  assert.match(fs.readFileSync(path.join(repo, "bootstrap", "Makefile"), "utf8"), /NAME = bootstrap\n/);
+  // From bootstrap/src/main.c: the same bootstrap, rewritten when asked.
+  fs.writeFileSync(main, "changed\n");
+  fake.vscode.window.activeTextEditor = fake.editor(fake.readDocument(main));
+  await fake.registry.commands["epitech.newBootstrap"]();
+  assert.ok(!fs.existsSync(path.join(repo, "bootstrap", "bootstrap")), "no bootstrap/ inside bootstrap/");
+  assert.match(fs.readFileSync(main, "utf8"), /int main\(void\)/);
+});
+
 test("a new file goes to the project it's typed into, in a repository holding several", async () => {
   const repo = path.join(dir, "mysudo");
   for (const sub of ["bootstrap", "sudo"]) {

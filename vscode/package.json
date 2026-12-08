@@ -48,6 +48,12 @@
         "icon": "$(new-folder)"
       },
       {
+        "command": "epitech.newBootstrap",
+        "title": "New Bootstrap",
+        "category": "Epitech",
+        "icon": "$(rocket)"
+      },
+      {
         "command": "epitech.newFile",
         "title": "New Source File",
         "category": "Epitech",
@@ -330,6 +336,11 @@
       "explorer/context": [
         {
           "command": "epitech.newFile",
+          "group": "navigation@9"
+        },
+        {
+          "command": "epitech.newBootstrap",
+          "when": "explorerResourceIsFolder",
           "group": "navigation@9"
         }
       ],

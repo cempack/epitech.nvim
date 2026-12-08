@@ -106,6 +106,22 @@ clangd the same directories, so the editor resolves them too.
 `:EpitechNew libmy.a` makes a library instead (`ar rc`, tests linked
 against it).
 
+**`:EpitechBootstrap`** (`<leader>cb`) sets up the subject's bootstrap from
+anywhere in the project, even from inside `bootstrap/`, and opens its
+`main.c`. It's scratch work nobody grades, so it gets a program and nothing
+else, in the project's layout so a finished function moves across as is:
+
+```
+bootstrap/Makefile              CC, CPPFLAGS, CFLAGS = -g3, an empty LDLIBS, all clean fclean re
+bootstrap/include/bootstrap.h   guard
+bootstrap/src/main.c            int main(void)
+bootstrap/.gitignore            *.o, vgcore.*, the bootstrap binary
+```
+
+Files already in `bootstrap/` are kept; once it has a Makefile,
+`:EpitechBootstrap!` rewrites the four files. [epi](https://github.com/cempack/epi)
+writes the same skeleton when it clones a project with a bootstrap.
+
 **`<leader>cN`** asks for a path and a description and creates the file
 with its Epitech header (a `.h` gets its guard), adds it to the Makefile's
 `SRC` (or `TEST_SRC` under `tests/`) and opens it.
@@ -319,6 +335,7 @@ one building a `lib*.a` stays part of its parent project.
 | `<leader>cH` | `:EpitechHeader` | Epitech header (40 filetypes) |
 | `<leader>cG` | `:EpitechGuard` | include guard |
 | | `:EpitechNew[!] [name]` | new project |
+| `<leader>cb` | `:EpitechBootstrap[!]` | set up `bootstrap/` |
 | | `:EpitechLib [name…]` | add libmy functions |
 | | `:'<,'>EpitechExtract [name]` | extract a function |
 | | `:'<,'>EpitechMoveTo <path>` | move functions to a file |
@@ -375,6 +392,7 @@ require("epitech").setup({
   tests = { keymap = "<leader>cT", coverage = true, fclean = true },
   scaffold = {
     keymap = "<leader>cN",
+    bootstrap_keymap = "<leader>cb",
     cc = "epiclang",
     cflags = "",          -- a CFLAGS line for every build
     debug_cflags = "-g3", -- what `make debug` adds ("" for no debug rule)

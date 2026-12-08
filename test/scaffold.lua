@@ -318,4 +318,73 @@ end, read_file(root .. "/bootstrap/Makefile")), 0, "not bootstrap's")
 vim.cmd.cd(cwd)
 cleanup()
 
+-- :EpitechBootstrap: a light program in <project>/bootstrap/, from the
+-- project or from inside bootstrap/, keeping files already there.
+root, cleanup = h.temp_project({ ["bootstrap/notes.txt"] = { "mine" } })
+vim.cmd.cd(root)
+vim.cmd.enew()
+notices = {}
+vim.cmd("EpitechBootstrap")
+local function boot(path)
+  return read_file(root .. "/bootstrap/" .. path)
+end
+local b_header = function(description)
+  return { "/*", "** EPITECH PROJECT, " .. year, "** bootstrap", "** File description:", "** " .. description, "*/" }
+end
+h.assert_equal(notices, { "Created bootstrap/.gitignore, bootstrap/Makefile, bootstrap/include/bootstrap.h, "
+  .. "bootstrap/src/main.c" }, "bootstrap files")
+h.assert_equal(vim.api.nvim_buf_get_name(0), root .. "/bootstrap/src/main.c", "bootstrap main.c opened")
+h.assert_equal(boot("notes.txt"), { "mine" }, "files already there are kept")
+h.assert_equal(boot("Makefile"), {
+  "##", "## EPITECH PROJECT, " .. year, "## bootstrap", "## File description:", "## Makefile", "##", "",
+  "CC = epiclang", "", "CPPFLAGS = -I./include", "", "CFLAGS = -g3", "", "LDLIBS =", "", "NAME = bootstrap", "",
+  "SRC = src/main.c", "", "OBJ = $(SRC:.c=.o)", "", "all: $(NAME)", "", "$(NAME): $(OBJ)",
+  "\t$(CC) -o $(NAME) $(OBJ) $(LDLIBS)", "", "clean:", "\trm -f $(OBJ)", "", "fclean: clean", "\trm -f $(NAME)", "",
+  "re: fclean $(NAME)", "", ".PHONY: all clean fclean re",
+}, "bootstrap Makefile: a program, debug information, no tests")
+h.assert_equal(boot("include/bootstrap.h"), vim.list_extend(b_header("Declarations for the bootstrap"),
+  { "", "#ifndef BOOTSTRAP_H_", "    #define BOOTSTRAP_H_", "", "#endif" }), "bootstrap header")
+h.assert_equal(boot("src/main.c"), vim.list_extend(b_header("Entry point"),
+  { "", '#include "bootstrap.h"', "", "int main(void)", "{", "    return 0;", "}" }), "bootstrap main.c")
+h.assert_equal(boot(".gitignore"), { "*.o", "vgcore.*", "bootstrap" }, "bootstrap ignores its own build")
+h.assert_equal(project.root(root .. "/bootstrap/src/main.c"), root .. "/bootstrap", "bootstrap is its own project")
+h.assert_equal(project.state(root .. "/bootstrap").header, "include/bootstrap.h", "bootstrap header remembered")
+h.assert_equal(makefile_checks.run(table.concat(boot("Makefile"), "\n") .. "\n", "Makefile", {}), {},
+  "bootstrap Makefile passes §9.10")
+for _, path in ipairs({ "include/bootstrap.h", "src/main.c" }) do
+  local lines = boot(path)
+  local buf = h.buffer(root .. "/bootstrap/" .. path, lines)
+  require("epitech").format_buffer(buf)
+  h.assert_equal(vim.api.nvim_buf_get_lines(buf, 0, -1, false), lines, "bootstrap " .. path .. " formatter keeps it")
+end
+if cc then
+  local built = vim.system({ "make", "-C", root .. "/bootstrap", "CC=" .. cc }, { text = true }):wait()
+  assert(built.code == 0, built.stdout .. built.stderr)
+  h.assert_equal(vim.fn.executable(root .. "/bootstrap/bootstrap"), 1, "bootstrap builds")
+  local status = vim.system({ "git", "status", "--porcelain", "--untracked-files=all" }, { cwd = root, text = true })
+    :wait().stdout
+  h.assert_equal(status:find("%.o\n") == nil and status:find("bootstrap/bootstrap\n", 1, true) == nil, true,
+    "build products ignored")
+end
+
+-- Again from inside bootstrap/: it's the same bootstrap, already set up.
+vim.fn.writefile({ "int main(void) {}" }, root .. "/bootstrap/src/main.c")
+vim.cmd.edit({ root .. "/bootstrap/src/main.c", bang = true })
+notices = {}
+vim.cmd("EpitechBootstrap")
+h.assert_equal(notices, { "bootstrap/ is already set up: :EpitechBootstrap! rewrites its files" }, "refused")
+h.assert_equal(boot("src/main.c"), { "int main(void) {}" }, "nothing rewritten")
+h.assert_equal(vim.fn.isdirectory(root .. "/bootstrap/bootstrap"), 0, "no bootstrap/ inside bootstrap/")
+vim.cmd("EpitechBootstrap!")
+h.assert_equal(boot("src/main.c")[10], "int main(void)", ":EpitechBootstrap! rewrites")
+h.assert_equal(boot("notes.txt"), { "mine" }, "and keeps other files")
+
+-- The options reach it: no CFLAGS line when both are empty.
+require("epitech.config").setup({ scaffold = { cc = "gcc", debug_cflags = "" } })
+local light = require("epitech.scaffold").bootstrap_makefile()
+h.assert_equal({ light[8], light[11], light[12] }, { "CC = gcc", "", "LDLIBS =" }, "bootstrap options")
+require("epitech.config").setup()
+vim.cmd.cd(cwd)
+cleanup()
+
 print("Epitech scaffolding tests passed")

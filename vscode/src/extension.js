@@ -851,6 +851,42 @@ async function newProject() {
   }
 }
 
+// Sets up the project's bootstrap/: the active file's project, else the
+// folder right-clicked in the Explorer, else the workspace's.
+async function newBootstrap(target) {
+  let start;
+  if (target && target.fsPath) {
+    start = target.fsPath;
+  } else if (vscode.window.activeTextEditor && vscode.window.activeTextEditor.document.uri.scheme === "file") {
+    start = vscode.window.activeTextEditor.document.fileName;
+  } else {
+    const folders = vscode.workspace.workspaceFolders || [];
+    start = folders[0] && folders[0].uri.fsPath;
+  }
+  if (!start) {
+    vscode.window.showWarningMessage("Open a folder first");
+    return;
+  }
+  const dir = scaffold.bootstrapParent(project.root(start));
+  let force = false;
+  if (fs.existsSync(path.join(dir, scaffold.BOOTSTRAP, "Makefile"))) {
+    const choice = await vscode.window.showWarningMessage("bootstrap/ is already set up. Rewrite its files?",
+      { modal: true }, "Rewrite", "Open main.c");
+    if (!choice) {
+      return;
+    }
+    force = choice === "Rewrite";
+  }
+  const written = scaffold.createBootstrap(dir, scaffoldOptions(), force);
+  if (written) {
+    vscode.window.showInformationMessage(`Created ${written.join(", ")}`);
+  }
+  const main = path.join(dir, scaffold.BOOTSTRAP, "src", "main.c");
+  if (fs.existsSync(main)) {
+    await vscode.window.showTextDocument(vscode.Uri.file(main));
+  }
+}
+
 // The folder new paths are typed from: the active file's project, the
 // folder right-clicked in the Explorer, else a project of the workspace
 // (asked when it holds several).
@@ -1309,6 +1345,7 @@ async function activate(context) {
     vscode.commands.registerCommand("epitech.insertGuard", insertGuard),
     vscode.commands.registerCommand("epitech.newProject", newProject),
     vscode.commands.registerCommand("epitech.newFile", newFile),
+    vscode.commands.registerCommand("epitech.newBootstrap", newBootstrap),
     vscode.commands.registerCommand("epitech.checkProject", () => checkProject(tree, checkStatus, diagnostics)),
     vscode.commands.registerCommand("epitech.untrack", untrack),
     vscode.commands.registerCommand("epitech.explainRule", (code) => explain(typeof code === "string" ? code

@@ -72,6 +72,11 @@ later`). Every report also has **Explain** in the same menu.
   `src/print_error.c` with the part of libmy it uses, a Criterion test, a
   `.gitignore`, and a git repository. Pick the libraries to link (CSFML,
   ncurses, math). `libsomething.a` makes a library.
+- **Epitech: New Bootstrap** (also on a folder in the Explorer): the
+  subject's `bootstrap/` from anywhere in the project, a light program with
+  no tests or error file: Makefile (`all`, `clean`, `fclean`, `re`, `-g3`),
+  `include/bootstrap.h`, `src/main.c` and a `.gitignore` for its build.
+  Files already there are kept.
 - **Epitech: New Source File** (also on a folder in the Explorer): the file
   with its header, added to the Makefile's `SRC` of the project it's in, even
   in a repository holding several projects.

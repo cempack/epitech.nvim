@@ -316,6 +316,139 @@ function M.create(name, dir, force)
   end)
 end
 
+-- A bootstrap is scratch work for the subject's exercises, never graded:
+-- its skeleton is a program and nothing else (no tests, no error file, no
+-- libmy). It keeps the project's src/ and include/ layout so a finished
+-- function moves over as is, builds with debug information since no
+-- moulinette builds it, and ignores its own build products so the project's
+-- .gitignore stays the project's. epi (cempack/epi) writes the same files.
+M.BOOTSTRAP = "bootstrap"
+
+function M.bootstrap_makefile()
+  local options = config.options.scaffold
+  local cflags = vim.trim(options.cflags .. " " .. options.debug_cflags)
+  local lines = {
+    "##",
+    "## EPITECH PROJECT, " .. os.date("%Y"),
+    "## " .. M.BOOTSTRAP,
+    "## File description:",
+    "## Makefile",
+    "##",
+    "",
+    "CC = " .. options.cc,
+    "",
+    "CPPFLAGS = -I./include",
+    "",
+  }
+  if cflags ~= "" then
+    vim.list_extend(lines, { "CFLAGS = " .. cflags, "" })
+  end
+  vim.list_extend(lines, {
+    "LDLIBS =",
+    "",
+    "NAME = " .. M.BOOTSTRAP,
+    "",
+    "SRC = src/main.c",
+    "",
+    "OBJ = $(SRC:.c=.o)",
+    "",
+    "all: $(NAME)",
+    "",
+    "$(NAME): $(OBJ)",
+    "\t$(CC) -o $(NAME) $(OBJ) $(LDLIBS)",
+    "",
+    "clean:",
+    "\trm -f $(OBJ)",
+    "",
+    "fclean: clean",
+    "\trm -f $(NAME)",
+    "",
+    "re: fclean $(NAME)",
+    "",
+    ".PHONY: all clean fclean re",
+  })
+  return lines
+end
+
+-- The files of a bootstrap/: { [path relative to bootstrap/] = lines }.
+function M.bootstrap_templates()
+  local name = M.BOOTSTRAP
+  local guard = header.guard_name(name .. ".h")
+  return {
+    ["Makefile"] = M.bootstrap_makefile(),
+    ["include/" .. name .. ".h"] = vim.list_extend(c_header(name, "Declarations for the bootstrap"), {
+      "",
+      "#ifndef " .. guard,
+      "    #define " .. guard,
+      "",
+      "#endif",
+    }),
+    ["src/main.c"] = vim.list_extend(c_header(name, "Entry point"), {
+      "",
+      '#include "' .. name .. '.h"',
+      "",
+      "int main(void)",
+      "{",
+      "    return 0;",
+      "}",
+    }),
+    [".gitignore"] = { "*.o", "vgcore.*", name },
+  }
+end
+
+-- The project a bootstrap/ belongs to, from a buffer or a path: its root,
+-- or the folder above when that root is the bootstrap/ itself.
+function M.bootstrap_parent(source)
+  local root = project.root(source)
+  if vim.fs.basename(root) == M.BOOTSTRAP then
+    return vim.fs.dirname(root)
+  end
+  return root
+end
+
+-- :EpitechBootstrap[!]: the skeleton in <project>/bootstrap/, then opens its
+-- main.c. Files already there are kept (epi may have made the folder, the
+-- subject may sit in it); a Makefile means it's done, unless force, which
+-- rewrites every file. Returns the files written (relative to the project),
+-- or nil.
+function M.bootstrap(dir, force)
+  dir = util.normalize(dir):gsub("/$", "")
+  local bdir = dir .. "/" .. M.BOOTSTRAP
+  local main = bdir .. "/src/main.c"
+  if vim.fn.filereadable(bdir .. "/Makefile") == 1 and not force then
+    util.notify("bootstrap/ is already set up: :EpitechBootstrap! rewrites its files", vim.log.levels.WARN)
+    if vim.fn.filereadable(main) == 1 then
+      vim.cmd.edit(vim.fn.fnameescape(main))
+    end
+    return nil
+  end
+  local written = {}
+  for path, lines in pairs(M.bootstrap_templates()) do
+    local full = bdir .. "/" .. path
+    if force or vim.fn.filereadable(full) == 0 then
+      vim.fn.mkdir(vim.fs.dirname(full), "p")
+      vim.fn.writefile(lines, full)
+      written[#written + 1] = M.BOOTSTRAP .. "/" .. path
+    end
+  end
+  table.sort(written)
+  local state = project.state(bdir)
+  state.header = "include/" .. M.BOOTSTRAP .. ".h"
+  state.header_dirs = state.header_dirs or { "src" }
+  project.save_state(bdir, state)
+  util.notify(("Created %s"):format(table.concat(written, ", ")))
+  vim.cmd.edit(vim.fn.fnameescape(main))
+  return written
+end
+
+-- The project :EpitechBootstrap works on: the current file's, else the
+-- current directory's.
+function M.bootstrap_command(force)
+  local name = vim.api.nvim_buf_get_name(0)
+  local source = (name ~= "" and vim.bo.buftype == "") and 0 or vim.fn.getcwd()
+  return M.bootstrap(M.bootstrap_parent(source), force)
+end
+
 -- :EpitechNewFile [path]: a .c or .h file with its Epitech header, relative
 -- to the project root. A .c file is added to SRC (TESTS_SRC under tests/
 -- when the Makefile has it); a .h gets an include guard. Then it's opened.
