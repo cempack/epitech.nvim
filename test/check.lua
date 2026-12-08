@@ -100,6 +100,11 @@ h.with_fake_epiclang({}, function()
   local result = vim.system({ vim.v.progpath, "--clean", "--headless", "-l", plugin .. "/scripts/check.lua", "--ci",
     clean }, { text = true }):wait()
   h.assert_equal(result.code, 0, "hints and Minor don't fail the check")
+  -- A tracked file deleted from disk (not staged) is skipped, not a hang.
+  vim.fn.delete(clean .. "/src/main.c")
+  result = vim.system({ vim.v.progpath, "--clean", "--headless", "-l", plugin .. "/scripts/check.lua", "--ci",
+    clean }, { text = true, timeout = 20000 }):wait()
+  h.assert_equal({ result.code, result.stderr }, { 0, "" }, "deleted tracked file skipped")
 end)
 cleanup_clean()
 

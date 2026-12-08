@@ -74,7 +74,15 @@ function title(entries) {
 // { entries, counts, text, bananaMissing }.
 async function run(root, options = {}) {
   const tracked = project.files(root, []) || [];
-  const sources = tracked.filter((file) => /\.[ch]$/.test(file));
+  // A tracked file deleted from the working tree has nothing to check.
+  const onDisk = (file) => {
+    try {
+      return fs.statSync(path.join(root, file)).isFile();
+    } catch {
+      return false;
+    }
+  };
+  const sources = tracked.filter((file) => /\.[ch]$/.test(file) && onDisk(file));
   const entries = repository(tracked).map((entry) => ({ ...entry, file: path.join(root, entry.file) }));
   let bananaMissing = false;
   let done = 0;
@@ -124,7 +132,7 @@ async function run(root, options = {}) {
       }
     }
   }
-  for (const relative of tracked.filter((file) => path.basename(file) === "Makefile")) {
+  for (const relative of tracked.filter((file) => path.basename(file) === "Makefile" && onDisk(file))) {
     const file = path.join(root, relative);
     for (const entry of makefile.check(fs.readFileSync(file, "utf8"))) {
       entries.push({ file, line: entry.line, column: entry.column, level: entry.level, code: entry.code,

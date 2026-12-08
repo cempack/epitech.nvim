@@ -184,3 +184,18 @@ test("update: versions and releases", () => {
   assert.strictEqual(update.managedByDump(home), true);
   fs.rmSync(home, { recursive: true });
 });
+
+test("the project check skips tracked files deleted from disk", async () => {
+  await parser.init();
+  const check = require("../src/check");
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-")));
+  fs.mkdirSync(path.join(dir, "src"));
+  fs.writeFileSync(path.join(dir, "src/a.c"), "int main(void)\n{\n    return 0;\n}\n");
+  fs.writeFileSync(path.join(dir, "src/gone.c"), "int gone(void)\n{\n    return 0;\n}\n");
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+  spawnSync("git", ["add", "-A"], { cwd: dir });
+  fs.rmSync(path.join(dir, "src/gone.c"));
+  const result = await check.run(dir, { cmd: "epiclang-that-does-not-exist" });
+  assert.ok(!result.entries.some((entry) => entry.file.endsWith("gone.c")));
+  fs.rmSync(dir, { recursive: true });
+});

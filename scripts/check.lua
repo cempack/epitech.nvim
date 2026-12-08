@@ -29,6 +29,10 @@ vim.wait(30 * 60 * 1000, function()
   return result ~= nil
 end, 50)
 
+if not result then
+  io.stderr:write("epitech.nvim: the check didn't finish\n")
+  os.exit(ci and 1 or 0)
+end
 if result.error then
   io.stderr:write("epitech.nvim: " .. result.error .. "\n")
   os.exit(ci and 1 or 0)

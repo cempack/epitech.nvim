@@ -139,8 +139,16 @@ end
 -- same line.
 local function file_hints(root, file, banana_entries)
   local path = root .. "/" .. file
-  -- From disk, like Banana, so the lines agree.
-  local src = table.concat(vim.fn.readfile(path), "\n")
+  -- From disk, like Banana, so the lines agree. Not vim.fn.readfile: its
+  -- error in this scheduled callback would leave the check (and the push
+  -- hook waiting for it) hanging.
+  local fd = io.open(path, "rb")
+  if not fd then
+    return {}
+  end
+  -- As readfile() gives it: CR before NL dropped, no final newline.
+  local src = fd:read("*a"):gsub("\r\n", "\n"):gsub("\n$", "")
+  fd:close()
   local tree = require("epitech.ts").parse_string(src)
   if not tree then
     return {}
@@ -214,8 +222,10 @@ function M.run(root, on_done)
   files = vim.tbl_filter(function(file)
     return not ignore.ignored_path(root, file)
   end, files)
+  -- A tracked file deleted from the working tree has nothing to check.
   local sources = vim.tbl_filter(function(file)
-    return file:match("%.[ch]$") ~= nil
+    local stat = file:match("%.[ch]$") and vim.uv.fs_stat(root .. "/" .. file)
+    return stat ~= nil and stat ~= false and stat.type == "file"
   end, files)
 
   local function finish(banana_entries, banana_ran)
