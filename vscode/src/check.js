@@ -66,7 +66,7 @@ function title(entries) {
   const counts = { fatal: 0, major: 0, minor: 0, info: 0, hint: 0 };
   entries.forEach((entry) => counts[entry.level]++);
   return { counts, text: `${counts.fatal} fatal · ${counts.major} major · ${counts.minor} minor · ${counts.info} info`
-    + ` · ${counts.hint} hints` };
+    + ` · ${counts.hint} ${counts.hint === 1 ? "hint" : "hints"}` };
 }
 
 // Runs the check on the project at root. options: { cmd, args, hints

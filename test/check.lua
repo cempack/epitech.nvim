@@ -62,6 +62,8 @@ h.with_fake_epiclang(canned, function(calls)
     "src/b.c:3:12: [Hint] name this number? (C-G9)",
   }, "entries deduplicated and sorted by severity, file and line")
   h.assert_equal(result.title, "Epitech check: 1 fatal · 3 major · 2 minor · 0 info · 4 hints", "title")
+  h.assert_equal(check.title({ fatal = 0, major = 0, minor = 0, info = 0, hint = 1 }),
+    "Epitech check: 0 fatal · 0 major · 0 minor · 0 info · 1 hint", "one hint")
   h.assert_equal(check.failures(result), { "1 Fatal", "3 Major" }, "failing levels")
 
   -- :EpitechCheck fills the quickfix list (Trouble isn't installed here).

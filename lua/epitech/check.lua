@@ -192,8 +192,8 @@ end
 
 -- "Epitech check: 0 fatal · 3 major · 5 minor · 2 info · 4 hints"
 function M.title(counts)
-  return ("Epitech check: %d fatal · %d major · %d minor · %d info · %d hints"):format(counts.fatal, counts.major,
-    counts.minor, counts.info, counts.hint)
+  return ("Epitech check: %d fatal · %d major · %d minor · %d info · %d %s"):format(counts.fatal, counts.major,
+    counts.minor, counts.info, counts.hint, counts.hint == 1 and "hint" or "hints")
 end
 
 function M.sort(entries)
