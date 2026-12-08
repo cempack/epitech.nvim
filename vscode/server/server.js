@@ -407,7 +407,8 @@ function fixActions(document, wanted, context) {
   const text = document.getText();
   let found = [];
   try {
-    found = fixes.actions(text, { start: wanted.start.line, end: wanted.end.line }, {
+    found = fixes.actions(text, { start: wanted.start.line, end: wanted.end.line, endCharacter: wanted.end.character,
+      empty: wanted.start.line === wanted.end.line && wanted.start.character === wanted.end.character }, {
       file, projectRoot: project.root(file), formatOptions: formatOptions(), staticUsed: entry(file).staticUsed,
     });
   } catch (error) {
@@ -941,6 +942,26 @@ function manualMessage(root, message, manual) {
   connection.window.showWarningMessage(`${message}; fix by hand: ${places}${manual.length > 5 ? "…" : ""}`);
 }
 
+// Extract to a function, under a free name (<function>_part): LSP has no
+// input box, so the name is to be changed with a rename (clangd's F2).
+async function extractFunction(uri, first, last) {
+  const document = documents.get(uri);
+  const file = fileOf(uri);
+  if (!document || !file) {
+    return;
+  }
+  const text = document.getText();
+  const result = src("fixes/extract").extract(text.replace(/\n$/, ""), first, last, undefined, project.root(file),
+    formatOptions());
+  if (result.error) {
+    connection.window.showWarningMessage(result.error);
+    return;
+  }
+  await apply(`Extract to ${result.name}`, edit(uri, [{ range: range(0, 0, document.lineCount, 0),
+    newText: result.lines.join("\n") + "\n" }]));
+  connection.window.showInformationMessage(`Extracted to ${result.name}; rename it to say what it does`);
+}
+
 async function structPtr(uri, row, index) {
   const document = documents.get(uri);
   const file = fileOf(uri);
@@ -961,6 +982,7 @@ async function structPtr(uri, row, index) {
 const COMMANDS = {
   "epitech.syncHeader": syncHeader,
   "epitech.structPtr": structPtr,
+  "epitech.extract": extractFunction,
   "epitech.lib": addLibCall,
   "epitech.moveToHeader": moveToHeader,
   "epitech.extractMacro": extractMacro,
@@ -994,6 +1016,7 @@ connection.onInitialize(async (params) => {
       textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental, save: { includeText: false } },
       documentFormattingProvider: true,
       codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix, CodeActionKind.RefactorRewrite,
+        CodeActionKind.RefactorExtract,
         CodeActionKind.Source] },
       hoverProvider: true,
       inlayHintProvider: true,

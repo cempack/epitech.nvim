@@ -442,6 +442,25 @@ test("passes a struct by pointer across files", async () => {
     "shapes.h:point_t const *point"]);
 });
 
+test("extracts a selection into a function named in an input box", async () => {
+  const root = subProject("extracted", {
+    "Makefile": "NAME = extracted\n",
+    "src/main.c": "int main(void)\n{\n    int a = 1;\n\n    a += 2;\n    a *= 3;\n    return a;\n}\n",
+  });
+  const document = fake.readDocument(path.join(root, "src", "main.c"));
+  const provider = fake.registry.codeActions[0];
+  const none = provider.provideCodeActions(document, new fake.vscode.Range(4, 4, 4, 4), { diagnostics: [] });
+  assert.ok(!none.some((action) => action.kind === "refactor.extract"));
+  const actions = provider.provideCodeActions(document, new fake.vscode.Range(4, 0, 6, 0), { diagnostics: [] });
+  const extract = actions.find((action) => action.title === "Extract to a function… (C-F4)");
+  assert.ok(extract, actions.map((action) => action.title).join(" | "));
+  fake.registry.inputs.push("grow");
+  fake.registry.applied = [];
+  await fake.registry.commands[extract.command.command](...extract.command.arguments);
+  assert.match(fake.registry.applied[0].edits[0].text, /^static void grow\(int \*a\)\n\{\n {4}\*a \+= 2;/);
+  assert.match(fake.registry.applied[0].edits[0].text, /\n {4}grow\(&a\);\n {4}return a;/);
+});
+
 test("without the C parser, every command is still there", async () => {
   const parser = require("../src/parser");
   const init = parser.init;

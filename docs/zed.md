@@ -50,7 +50,7 @@ shortcuts. Each task runs in Zed's terminal and asks what it needs:
 | **epitech: sync header prototypes** | `alt-e s` | the project header's prototypes from your `.c` files: `1 added · 1 changed · 0 removed` (also a source action in `ctrl-.`) |
 | **epitech: check project** | `alt-e c` | Banana and every rule on all tracked files, before you push |
 | **epitech: make**, **make re**, **make debug**, **make tests_run**, **make fclean** | `alt-e m`, `alt-e r` (re), `alt-e t` (tests_run) | at the project's root, even from a subfolder or `bootstrap/` |
-| **epitech: update the extension** | | | right now instead of waiting for the daily update |
+| **epitech: update the extension** | | right now instead of waiting for the daily update |
 
 `alt-e e` opens the whole list. The installer offers these shortcuts (in
 `keymap.json`, replacing only its own `alt-e` keys); say no and the tasks are
@@ -63,7 +63,9 @@ The same tools work from any terminal: `epitech-zed new-project`, `epitech-zed c
 On a line with a problem, `ctrl-.` offers the fix: add `void`, one statement
 per line, turn a number into a `#define`, make a pointer `const`, pass a struct by pointer (calls included), move a
 typedef or macro to the header, copy a libmy function you call but don't
-have yet into `lib/my`… Anywhere in
+have yet into `lib/my`… Select statements and `ctrl-.` offers **Extract
+to a function** (C-F4): they become a `static` function named
+`<function>_part`; rename it with clangd (`F2`). Anywhere in
 a file it also offers the header, an include guard, adding the file to the
 Makefile, and silencing warnings for a file or project.
 

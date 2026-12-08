@@ -293,7 +293,9 @@ function codeActionProvider(diagnostics) {
       if (isC(document)) {
         let found = [];
         try {
-          found = fixes.actions(document.getText(), { start: range.start.line, end: range.end.line }, {
+          found = fixes.actions(document.getText(), { start: range.start.line, end: range.end.line,
+            endCharacter: range.end.character, empty: range.start.line === range.end.line
+              && range.start.character === range.end.character }, {
             file: document.fileName, projectRoot: project.root(document.fileName), formatOptions: formatOptions(),
             staticUsed: diagnostics.staticUsedFor(document.fileName),
           });
@@ -302,8 +304,11 @@ function codeActionProvider(diagnostics) {
         }
         for (const found_ of found) {
           const kind = found_.kind === "refactor.rewrite" ? vscode.CodeActionKind.RefactorRewrite
-            : vscode.CodeActionKind.QuickFix;
-          const action = new vscode.CodeAction(found_.title, kind);
+            : found_.kind === "refactor.extract" ? vscode.CodeActionKind.RefactorExtract : vscode.CodeActionKind.QuickFix;
+          const action = new vscode.CodeAction(found_.disabled ? "Extract to a function (C-F4)" : found_.title, kind);
+          if (found_.disabled) {
+            action.disabled = { reason: `Can't extract to a function: ${found_.disabled}` };
+          }
           if (found_.command) {
             action.command = { title: found_.title, command: found_.command.name,
               arguments: [document.uri, ...found_.command.arguments] };
@@ -1330,7 +1335,7 @@ async function activate(context) {
     vscode.languages.registerDocumentFormattingEditProvider(C_FILES, formattingProvider()),
     vscode.languages.registerCodeActionsProvider([...C_FILES, ...MAKEFILES], codeActionProvider(diagnostics), {
       providedCodeActionKinds: [vscode.CodeActionKind.QuickFix, vscode.CodeActionKind.RefactorRewrite,
-        vscode.CodeActionKind.Empty],
+        vscode.CodeActionKind.RefactorExtract, vscode.CodeActionKind.Empty],
     }),
     vscode.languages.registerHoverProvider(C_FILES, {
       provideHover(document, at) {

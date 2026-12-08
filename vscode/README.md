@@ -56,6 +56,12 @@ static int parse_args(int ac, char **av)          13/20 lines · 2/4 args
 | C-G9 | a number → a macro in the project header (suggests a name, reuses one that exists) |
 | Makefile | one `SRC +=` per file when a line is too long, trailing spaces, the header |
 
+Select statements and the light bulb offers **Extract to a Function**
+(C-F4): it asks the name, moves the statements into a `static` function
+above, passes what they use (by pointer when they change it) and calls it.
+When it can't (a `return` in the middle, a `break` leaving the selection,
+five parameters…) the greyed action says why.
+
 A fix is offered only when it keeps the program's meaning; otherwise a hint
 says why (`C-L5 no automatic fix: a const variable can't be assigned
 later`). Every report also has **Explain** in the same menu.

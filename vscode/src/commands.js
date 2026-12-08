@@ -12,6 +12,7 @@ const path = require("path");
 const data = require("./data");
 const project = require("./project");
 const state = require("./state");
+const ts = require("./ts");
 const util = require("./util");
 
 const config = () => vscode.workspace.getConfiguration("epitech");
@@ -226,12 +227,44 @@ async function structPtr(uri, row, index) {
   }
 }
 
+// The C-F4 action: asks the new function's name (checked as it's typed),
+// then extracts rows first..last.
+async function extractFunction(uri, first, last) {
+  const extract = require("./fixes/extract");
+  const document = await vscode.workspace.openTextDocument(uri);
+  const root = project.root(document.fileName);
+  const source = () => document.getText().replace(/\n$/, "");
+  const suggested = ts.withTree(source(), (tree) => {
+    const decided = extract.plan(tree, source(), first, last, root);
+    return decided && !decided.refused ? extract.defaultName(decided) : undefined;
+  });
+  const checked = extract.extract(source(), first, last, suggested || "x", root, formatOptions());
+  if (checked.error && !checked.error.startsWith("Can't name it")) {
+    vscode.window.showWarningMessage(checked.error);
+    return;
+  }
+  const name = await vscode.window.showInputBox({ prompt: "Name of the new function", value: suggested,
+    validateInput: (value) => extract.validateName(source(), first, last, value, root) || undefined });
+  if (!name) {
+    return;
+  }
+  const result = extract.extract(source(), first, last, name, root, formatOptions());
+  if (result.error) {
+    vscode.window.showWarningMessage(result.error);
+    return;
+  }
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(document.uri, new vscode.Range(0, 0, document.lineCount, 0), result.lines.join("\n") + "\n");
+  await vscode.workspace.applyEdit(edit);
+}
+
 function register(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("epitech.syncHeader", syncHeader),
     vscode.commands.registerCommand("epitech.moveToHeader", moveToHeader),
     vscode.commands.registerCommand("epitech.lib", addLibCall),
     vscode.commands.registerCommand("epitech.structPtr", structPtr),
+    vscode.commands.registerCommand("epitech.extract", extractFunction),
     vscode.commands.registerCommand("epitech.addLib", addLib),
   );
 }

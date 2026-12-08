@@ -307,6 +307,22 @@ test("passes a struct by pointer across files", async () => {
   assert.deepStrictEqual(files, ["main.c", "shapes.c", "shapes.h"]);
 });
 
+test("extracts a selection into a function with a free name", async () => {
+  const root = subProject("extracted", {
+    "Makefile": "NAME = extracted\n",
+    "src/main.c": "int main(void)\n{\n    int a = 1;\n\n    a += 2;\n    a *= 3;\n    return a;\n}\n",
+  });
+  const file = path.join(root, "src", "main.c");
+  open(file, fs.readFileSync(file, "utf8"));
+  const actions = await connection.sendRequest("textDocument/codeAction", { textDocument: { uri: uriOf(file) },
+    range: { start: { line: 4, character: 0 }, end: { line: 6, character: 0 } }, context: { diagnostics: [] } });
+  const extract = actions.find((action) => action.kind === "refactor.extract");
+  assert.ok(extract, actions.map((action) => action.title).join(" | "));
+  applied.length = 0;
+  await connection.sendRequest("workspace/executeCommand", extract.command);
+  assert.match(applied[0].changes[uriOf(file)][0].newText, /^static void main_part\(int \*a\)/);
+});
+
 test("Zed's copy of the snippets matches snippets/c.json", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
   assert.strictEqual(read("zed/snippets/c.json"), read("snippets/c.json"));

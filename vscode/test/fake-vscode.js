@@ -154,7 +154,8 @@ function create() {
         this.kind = kind;
       }
     },
-    CodeActionKind: { QuickFix: "quickfix", RefactorRewrite: "refactor.rewrite", Empty: "" },
+    CodeActionKind: { QuickFix: "quickfix", RefactorRewrite: "refactor.rewrite", RefactorExtract: "refactor.extract",
+      Empty: "" },
     EventEmitter: class {
       constructor() {
         this.listeners = [];

@@ -87,6 +87,11 @@
         "category": "Epitech"
       },
       {
+        "command": "epitech.extract",
+        "title": "Extract to a Function (C-F4)",
+        "category": "Epitech"
+      },
+      {
         "command": "epitech.structPtr",
         "title": "Pass a Struct by Pointer (C-F7)",
         "category": "Epitech"
@@ -345,6 +350,10 @@
         },
         {
           "command": "epitech.structPtr",
+          "when": "false"
+        },
+        {
+          "command": "epitech.extract",
           "when": "false"
         }
       ],

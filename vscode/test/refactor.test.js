@@ -335,4 +335,106 @@ test("passing a struct by pointer edits the same files as the plugin", { skip: !
     }
   });
 
+const EXTRACT_REFUSALS = ["int bad(int a, int b, int c, int d, int e)", "{", "    int x = 0;", "    int y = 1;", "",
+  "    if (a)", "        return 1;", "    for (int i = 0; i < a; i++) {", "        if (i == b)", "            break;",
+  "        x += i;", "    }", "    x = a + b + c + d + e;", "    int late = x;", "    my_put_nbr(late);",
+  "    goto end;", "    return x + y;", "}", "", "void sized(void)", "{", "    char buf[64];", "",
+  "    my_memset(buf, 0, sizeof(buf));", "    my_putstr(buf);", "}", "", "int piece(void)", "{", "    return 0;", "}"];
+
+test("extract to a function gives the plugin's result on every selection", { skip: !hasNvim && "needs nvim" },
+  async () => {
+    await parser.init();
+    const extract = require("../src/fixes/extract");
+    const ts = require("../src/ts");
+    const fixes = require("../src/fixes");
+    const fixtures = path.join(require("./lua").repo, "test", "fixtures", "fixes", "extract");
+    const files = { "Makefile": ["NAME = demo"], "src/refusals.c": EXTRACT_REFUSALS };
+    for (const name of fs.readdirSync(fixtures).filter((f) => f.endsWith(".before.c"))) {
+      files[`src/${name.replace(".before.c", ".c")}`] = fs.readFileSync(path.join(fixtures, name), "utf8")
+        .replace(/\n$/, "").split("\n");
+    }
+    const root = tempProject(files);
+    const sources = Object.keys(files).filter((file) => file.endsWith(".c"));
+    const expected = lua(`require("epitech").setup()
+      vim.notify = function() end
+      local m = require("epitech.fixes.extract")
+      local result = {}
+      for _, file in ipairs(vim.json.decode(${JSON.stringify(JSON.stringify(sources))})) do
+        local buf = vim.fn.bufadd(${JSON.stringify(root)} .. "/" .. file)
+        vim.fn.bufload(buf)
+        vim.bo[buf].filetype = "c"
+        local original = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+        local out = {}
+        for first = 0, #original - 1 do
+          for last = first, #original - 1 do
+            local plan = m.plan(buf, first, last)
+            local text
+            if not plan then
+              text = "none"
+            elseif plan.refused then
+              text = "refused: " .. plan.refused
+            else
+              text = "name: " .. (m.check_name(plan, buf, "piece") or "nil") .. " | "
+                .. (m.check_name(plan, buf, "make_piece") or "nil") .. " | " .. (m.check_name(plan, buf, "x") or "nil") .. " | "
+              if not m.check_name(plan, buf, "make_piece") then
+                m.apply(buf, plan, "make_piece")
+                text = text .. table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\\n")
+                vim.api.nvim_buf_set_lines(buf, 0, -1, false, original)
+              end
+            end
+            out[#out + 1] = text
+          end
+        end
+        result[file] = out
+      end
+      return result`);
+    let extracted = 0;
+    for (const file of sources) {
+      const source = fs.readFileSync(path.join(root, file), "utf8").replace(/\n$/, "");
+      const count = source.split("\n").length;
+      const actual = [];
+      for (let first = 0; first < count; first++) {
+        for (let last = first; last < count; last++) {
+          actual.push(ts.withTree(source, (tree) => {
+            const decided = extract.plan(tree, source, first, last, root);
+            if (!decided) {
+              return "none";
+            }
+            if (decided.refused) {
+              return `refused: ${decided.refused}`;
+            }
+            const name = (value) => String(extract.checkName(decided, value) === undefined ? "nil"
+              : extract.checkName(decided, value));
+            const text = `name: ${name("piece")} | ${name("make_piece")} | ${name("x")} | `;
+            if (extract.checkName(decided, "make_piece")) {
+              return text;
+            }
+            extracted++;
+            return text + extract.apply(decided, "make_piece", formatOptions).join("\n");
+          }));
+        }
+      }
+      const pairs = [];
+      for (let first = 0; first < count; first++) {
+        for (let last = first; last < count; last++) {
+          pairs.push(`${first}-${last}`);
+        }
+      }
+      actual.forEach((text, i) => assert.strictEqual(text, expected[file][i], `${file} rows ${pairs[i]}`));
+    }
+    assert.ok(extracted > 20, `only ${extracted} extractions`);
+    const refusals = fs.readFileSync(path.join(root, "src/refusals.c"), "utf8").replace(/\n$/, "");
+    assert.strictEqual(extract.extract(refusals, 12, 12, "x", root, formatOptions).error,
+      "Can't extract to a function: the new function would take 6 parameters (C-F5 allows 4)");
+    const moved = fs.readFileSync(path.join(root, "src/moved.c"), "utf8").replace(/\n$/, "");
+    assert.strictEqual(extract.extract(moved, 16, 26, undefined, root, formatOptions).name, "count_text_part");
+    const title = (range) => fixes.actions(moved, range, { file: path.join(root, "src/moved.c"), projectRoot: root })
+      .filter((action) => action.rule === "C-F4").map((action) => action.title);
+    assert.deepStrictEqual(title({ start: 16, end: 26, endCharacter: 9, empty: false }),
+      ["Extract to a function… (C-F4)"]);
+    assert.deepStrictEqual(title({ start: 16, end: 16, endCharacter: 4, empty: true }), []);
+    assert.deepStrictEqual(title({ start: 12, end: 13, endCharacter: 0, empty: false }),
+      ["Can't extract to a function: select all the declarations at the top of the function, or none"]);
+  });
+
 module.exports = { tempProject, copyProject, snapshot, HEADER, formatOptions };
