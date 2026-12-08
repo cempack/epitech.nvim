@@ -1097,7 +1097,7 @@ function createTesting(context) {
   watcher.onDidChange(readFile);
   watcher.onDidDelete((uri) => controller.items.delete(uri.toString()));
   context.subscriptions.push(watcher, vscode.workspace.onDidChangeTextDocument((event) => {
-    if (/\/tests?\/.*\.c$/.test(event.document.fileName)) {
+    if (/[\\/]tests?[\\/].*\.c$/.test(event.document.fileName)) {
       readFile(event.document.uri);
     }
   }));

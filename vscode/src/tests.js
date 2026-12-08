@@ -73,7 +73,7 @@ function parseCoverage(json, root) {
   let covered = 0;
   for (const entry of report.files || []) {
     const file = path.normalize(path.isAbsolute(entry.file) ? entry.file : path.join(root, entry.file));
-    if (/^tests?\//.test(path.relative(root, file))) {
+    if (/^tests?[\\/]/.test(path.relative(root, file))) {
       continue;
     }
     const result = { hit: [], missed: [] };
