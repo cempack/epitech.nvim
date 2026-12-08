@@ -15,18 +15,11 @@
   <img src="https://img.shields.io/github/license/cempack/epitech.nvim?style=flat" alt="MIT license">
 </p>
 
-Write Epitech C in Neovim with the coding style handled for you: code that's
-formatted the way Banana wants, Banana's verdict live as you save, meters
-that warn before a function gets too long, one-key fixes for most
-violations, and the project chores (Makefiles, headers, libmy, tests, the
-pre-delivery check) done in a command.
-
-Built for LazyVim, works with any lazy.nvim setup. Covers the Epitech C
-Coding Style v7.1. Using VS Code or Zed? The same repository has
-[an extension for each](#vs-code) that formats, measures and scaffolds
-exactly like the plugin.
-
-**Quick guides:** [Neovim](docs/neovim.md) · [VS Code](docs/vscode.md) · [Zed](docs/zed.md)
+Write Epitech C without fighting the coding style. Your editor formats the
+code the way Banana wants, shows Banana's errors while you write, warns you
+before a function gets too long, and fixes most mistakes in one key. It
+works in **Neovim**, **VS Code** and **Zed**, and all three behave the same.
+Unofficial; covers the Epitech C Coding Style v7.1.
 
 ```c
 int parse_args(int ac, char **av, options_t *options)    16/20 lines · 3/4 args
@@ -37,7 +30,44 @@ int parse_args(int ac, char **av, options_t *options)    16/20 lines · 3/4 args
             } else if (av[i][j] == 'R') {                depth 3 ✗ C-C1
 ```
 
-## Install
+## Start here
+
+Pick your editor. Each guide is one page: install, what you get, the keys
+you'll use.
+
+| Editor | Install | Guide |
+|---|---|---|
+| **Neovim** | [epitech-toolkit](https://github.com/cempack/epitech-toolkit) sets it all up, or [add the plugin](#install-neovim) to LazyVim | [Neovim guide](docs/neovim.md) |
+| **VS Code** (and VSCodium, Cursor, Windsurf) | `curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/vscode/install.sh \| bash` | [VS Code guide](docs/vscode.md) |
+| **Zed** | `curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/zed/install.sh \| bash` | [Zed guide](docs/zed.md) |
+
+Every editor needs two programs: `epiclang` (to run Banana) and
+`clang-format` 21 or newer (to format).
+[epitech-toolkit](https://github.com/cempack/epitech-toolkit) installs both,
+and `epitech doctor` tells you what's missing.
+
+## What it does
+
+- **Formats on save**, including what clang-format alone gets wrong
+  (preprocessor nesting, the blank line after declarations, wrapped lines).
+- **Shows Banana's errors** as you save, with the rule explained on hover.
+- **Meters** after each function (`13/20 lines · 2/4 args`) and on nested
+  code (`depth 3 ✗ C-C1`), so you fix things before Banana complains.
+- **Hints for what graders check** and Banana can't: magic numbers,
+  functions that should be `static`, pointers that could be `const`, names.
+- **One-key fixes**: add `void`, split a line, move declarations to the
+  top, turn an `if` chain into a `switch`, extract a function, make a macro.
+- **Project chores in a command**: a new project or bootstrap that passes
+  Banana from the first commit, new files with their header, Makefile
+  updates, your libmy functions copied in, tests and coverage, and a check
+  of the whole project before you push.
+
+---
+
+The rest of this page is the **full Neovim reference**. VS Code and Zed have
+their own sections [below](#vs-code).
+
+## Install (Neovim)
 
 With [LazyVim](https://www.lazyvim.org/) (or lazy.nvim with
 [conform.nvim](https://github.com/stevearc/conform.nvim)):

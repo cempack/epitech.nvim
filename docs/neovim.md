@@ -15,7 +15,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/cempack/epitech-toolkit/main
 ```
 
 Already have LazyVim? Copy the spec from the README's
-[Install](../README.md#install) section.
+[Install](../README.md#install-neovim) section.
 
 ## What you get, without doing anything
 
