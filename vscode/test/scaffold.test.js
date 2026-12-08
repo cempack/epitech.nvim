@@ -75,4 +75,11 @@ test("create refuses an existing Makefile", async () => {
   assert.ok(scaffold.create(dir, "demo", []).includes("src/main.c"));
   assert.strictEqual(scaffold.create(dir, "demo", []), undefined);
   fs.rmSync(dir, { recursive: true });
+  // Without a Makefile, files already there are kept.
+  const kept = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-"));
+  fs.writeFileSync(path.join(kept, ".gitignore"), "mine\n");
+  const written = scaffold.create(kept, "demo", []);
+  assert.ok(!written.includes(".gitignore") && written.includes("Makefile"));
+  assert.strictEqual(fs.readFileSync(path.join(kept, ".gitignore"), "utf8"), "mine\n");
+  fs.rmSync(kept, { recursive: true });
 });

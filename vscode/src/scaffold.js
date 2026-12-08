@@ -241,19 +241,25 @@ function templates(name, ldlibs, options = DEFAULTS, formatOptions = { styleFile
   return files;
 }
 
-// Writes a new project in dir; refuses when a Makefile exists unless force.
-// Returns the files written, or undefined.
+// Writes a new project in dir; refuses when a Makefile exists unless force,
+// and keeps the files already there unless force. Returns the files
+// written, or undefined.
 function create(dir, name, ldlibs, options = DEFAULTS, formatOptions, force = false) {
   if (fs.existsSync(path.join(dir, "Makefile")) && !force) {
     return undefined;
   }
-  const files = templates(name, ldlibs, options, formatOptions);
-  for (const [relative, lines] of Object.entries(files)) {
+  // Without force, files already there (a .gitignore, a first main.c) are
+  // kept.
+  const written = [];
+  for (const [relative, lines] of Object.entries(templates(name, ldlibs, options, formatOptions))) {
     const file = path.join(dir, relative);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, lines.join("\n") + "\n");
+    if (force || !fs.existsSync(file)) {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, lines.join("\n") + "\n");
+      written.push(relative);
+    }
   }
-  return Object.keys(files).sort();
+  return written.sort();
 }
 
 // Bootstraps ------------------------------------------------------------------

@@ -819,7 +819,10 @@ async function newProject() {
     }
     dir = picked[0].fsPath;
   }
-  if (fs.existsSync(path.join(dir, "Makefile"))) {
+  // Overwrite only what the user agreed to: with a Makefile, every project
+  // file; without one, nothing (files already there are kept).
+  const force = fs.existsSync(path.join(dir, "Makefile"));
+  if (force) {
     const choice = await vscode.window.showWarningMessage(`${dir} already has a Makefile. Overwrite the project files?`,
       { modal: true }, "Overwrite");
     if (choice !== "Overwrite") {
@@ -840,7 +843,7 @@ async function newProject() {
     return;
   }
   const written = scaffold.create(dir, name, scaffold.libraryFlags(picked.map((item) => item.index)),
-    scaffoldOptions(), formatOptions(), true);
+    scaffoldOptions(), formatOptions(), force);
   if (!fs.existsSync(path.join(dir, ".git"))) {
     await new Promise((resolve) => spawn("git", ["init", "-q"], { cwd: dir }).on("close", resolve).on("error", resolve));
   }

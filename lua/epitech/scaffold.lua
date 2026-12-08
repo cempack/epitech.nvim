@@ -300,18 +300,28 @@ function M.new(name, dir, force, ldlibs)
     util.notify("There's already a Makefile here: :EpitechNew! overwrites the project files", vim.log.levels.WARN)
     return nil
   end
-  local written = {}
+  -- Without !, files already there (a .gitignore, a first main.c) are kept.
+  local written, kept = {}, {}
   for path, lines in pairs(M.templates(name, ldlibs)) do
-    vim.fn.mkdir(vim.fs.dirname(dir .. "/" .. path), "p")
-    vim.fn.writefile(lines, dir .. "/" .. path)
-    written[#written + 1] = path
+    if force or vim.uv.fs_stat(dir .. "/" .. path) == nil then
+      vim.fn.mkdir(vim.fs.dirname(dir .. "/" .. path), "p")
+      vim.fn.writefile(lines, dir .. "/" .. path)
+      written[#written + 1] = path
+    else
+      kept[#kept + 1] = path
+    end
   end
   table.sort(written)
+  table.sort(kept)
   local state = project.state(dir)
   state.header = "include/" .. M.base(name) .. ".h"
   state.header_dirs = state.header_dirs or { "src" }
   project.save_state(dir, state)
-  util.notify(("Created %s: %s"):format(name, table.concat(written, ", ")))
+  local message = ("Created %s: %s"):format(name, table.concat(written, ", "))
+  if #kept > 0 then
+    message = message .. (" (kept the existing %s)"):format(table.concat(kept, ", "))
+  end
+  util.notify(message)
   return written
 end
 

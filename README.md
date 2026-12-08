@@ -106,6 +106,10 @@ clangd the same directories, so the editor resolves them too.
 `:EpitechNew libmy.a` makes a library instead (`ar rc`, tests linked
 against it).
 
+Files already in the folder (a `.gitignore`, a first `main.c`) are kept.
+With a Makefile there it does nothing, unless you run `:EpitechNew!`, which
+rewrites every project file.
+
 **`:EpitechBootstrap`** (`<leader>cb`) sets up the subject's bootstrap from
 anywhere in the project, even from inside `bootstrap/`, and opens its
 `main.c`. It's scratch work nobody grades, so it gets a program and nothing

@@ -1056,6 +1056,8 @@ Per feature: what it does, its commands and keys, its config keys, and its requi
 
 - **Project names `my` and `42sh`** (bug hunt): for a program named `my`, libmy's `include/my.h` was overwritten by the project header, so `print_error.c` called an undeclared `my_strlen`; the project header now also carries libmy's prototypes in that case. A name starting with a digit gave `Test(42sh, placeholder)`, which isn't an identifier: the suite becomes `test_42sh`. Lua and `vscode/src/scaffold.js`. Tested in `test/scaffold.lua` (the `my` project builds with `-Werror`) and `vscode/test/scaffold.test.js` (both names against the Lua). Commit `fix: scaffold projects named my or starting with a digit`.
 
+- **New projects keep the files already there** (bug hunt): `:EpitechNew` without a Makefile, and the extension's **New Project** (which always passed `force`), overwrote a hand-written `.gitignore` or `src/main.c` silently. Without `!` (`force`), `scaffold.new` and `create` (`vscode/src/scaffold.js`) now write only missing files and the message lists the kept ones; the extension forces only after the user agreed to overwrite an existing Makefile's project. README updated. Tested in `test/scaffold.lua` and `vscode/test/scaffold.test.js`. Commit `fix: keep existing files when creating a project`.
+
 ## 14. Not in scope
 
 Considered and not picked: a habit tracker for broken rules, a guard for the other unsupported syntax (`__attribute__`, `\e`, `#if` in `.c` files), a fix that moves comments out of functions, a forbidden-functions checker, Valgrind results in quickfix, a Criterion test runner and a review by a local model. Don't build them unless Elliot asks.

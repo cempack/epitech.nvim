@@ -210,6 +210,19 @@ h.assert_equal(read("Makefile"), { "NAME = changed" }, "refused when a Makefile 
 vim.cmd("EpitechNew! demo")
 h.assert_equal(read("Makefile")[16], "NAME = demo", ":EpitechNew! overwrites")
 
+-- Without a Makefile, files already there are kept.
+local existing = vim.fn.tempname()
+vim.fn.mkdir(existing .. "/src", "p")
+vim.fn.writefile({ "mine" }, existing .. "/.gitignore")
+vim.fn.writefile({ "int main(void)", "{", "    return 1;", "}" }, existing .. "/src/main.c")
+local made = require("epitech.scaffold").new("kept", existing)
+h.assert_equal({ vim.list_contains(made, ".gitignore"), vim.list_contains(made, "Makefile") }, { false, true },
+  "existing files not written")
+h.assert_equal(vim.fn.readfile(existing .. "/.gitignore"), { "mine" }, ".gitignore kept")
+h.assert_equal(vim.fn.readfile(existing .. "/src/main.c")[3], "    return 1;", "main.c kept")
+assert(notices[#notices]:find("(kept the existing .gitignore, src/main.c)", 1, true), notices[#notices])
+vim.fn.delete(existing, "rf")
+
 -- :EpitechNewFile: header, SRC line, opened. A header gets a guard.
 vim.system({ "git", "init", "-q" }, { cwd = dir }):wait()
 vim.ui.input = function(_, on_confirm)
