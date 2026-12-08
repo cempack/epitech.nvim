@@ -1397,6 +1397,7 @@ async function activate(context) {
     vscode.commands.registerCommand("epitech.openWalkthrough", () => vscode.commands.executeCommand(
       "workbench.action.openWalkthrough", "cempack.epitech#epitech.start", false)),
   );
+  require("./commands").register(context);
   if (vscode.tests && vscode.tests.createTestController) {
     createTesting(context);
   }

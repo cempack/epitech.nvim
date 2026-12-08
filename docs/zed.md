@@ -43,6 +43,7 @@ to filter it). Each runs in Zed's terminal and asks what it needs:
 | **epitech: new file** | a `.c`/`.h` with its Epitech header (and guard), added to the Makefile |
 | **epitech: add header and guard** | on the file you're in |
 | **epitech: add libmy functions** | pick from your Pool libmy; what they call comes along, into `lib/my` and `my.h` |
+| **epitech: sync header prototypes** | the project header's prototypes from your `.c` files: `1 added · 1 changed · 0 removed` (also a source action in `ctrl-.`) |
 | **epitech: check project** | Banana and every rule on all tracked files, before you push |
 | **epitech: make**, **make re**, **make debug**, **make tests_run**, **make fclean** | at the project's root, even from a subfolder or `bootstrap/` |
 | **epitech: update the extension** | right now instead of waiting for the daily update |

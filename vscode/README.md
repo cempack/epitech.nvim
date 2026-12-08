@@ -83,6 +83,10 @@ later`). Every report also has **Explain** in the same menu.
 - **Epitech: New Source File** (also on a folder in the Explorer): the file
   with its header, added to the Makefile's `SRC` of the project it's in, even
   in a repository holding several projects.
+- **Epitech: Sync the Header's Prototypes**: the project header's
+  prototypes follow your `.c` files (`1 added · 1 changed · 0 removed`).
+  No markers; a prototype you wrote by hand is never deleted. The first run
+  asks which directories feed the header (`src` by default).
 - **The Epitech sidebar** (`Ctrl+Alt+B` or its beaker): the whole project
   checked, Banana on every tracked file, the Makefiles, the hints and the
   repository rules (C-O1 compiled files tracked, C-O2 extensions, C-O4

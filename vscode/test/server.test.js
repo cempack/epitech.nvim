@@ -215,6 +215,40 @@ test("a project check clears the files that came out clean", async () => {
   await waitFor(() => (diagnostics.get(uriOf(file)) || []).length === 0, "cleared");
 });
 
+// A project of its own under dir, its files added to git.
+function subProject(name, files) {
+  const root = path.join(dir, name);
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  }
+  spawnSync("git", ["add", "-A"], { cwd: dir });
+  return root;
+}
+
+async function sourceAction(file, title) {
+  const actions = await connection.sendRequest("textDocument/codeAction", { textDocument: { uri: uriOf(file) },
+    range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } },
+    context: { diagnostics: [], only: ["source"] } });
+  const found = actions.find((action) => title.test(action.title));
+  assert.ok(found, `${title}: ${actions.map((action) => action.title).join(" | ")}`);
+  return found;
+}
+
+test("syncs the header's prototypes from a source action", async () => {
+  const root = subProject("synced", {
+    "Makefile": "NAME = synced\n",
+    "include/synced.h": "#ifndef SYNCED_H_\n    #define SYNCED_H_\n\n#endif\n",
+    "src/run.c": "int run(int flags)\n{\n    return flags;\n}\n",
+  });
+  const file = path.join(root, "src", "run.c");
+  open(file, fs.readFileSync(file, "utf8"));
+  const action = await sourceAction(file, /sync the header's prototypes/);
+  await connection.sendRequest("workspace/executeCommand", action.command);
+  assert.match(fs.readFileSync(path.join(root, "include", "synced.h"), "utf8"), /int run\(int flags\);/);
+  await waitFor(() => messages.some((message) => /include\/synced.h: 1 added/.test(message)), "summary");
+});
+
 test("Zed's copy of the snippets matches snippets/c.json", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
   assert.strictEqual(read("zed/snippets/c.json"), read("snippets/c.json"));

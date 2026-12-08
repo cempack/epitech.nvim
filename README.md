@@ -41,6 +41,9 @@ you'll use.
 | **VS Code** (and VSCodium, Cursor, Windsurf) | `curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/vscode/install.sh \| bash` | [VS Code guide](docs/vscode.md) |
 | **Zed** | `curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/zed/install.sh \| bash` | [Zed guide](docs/zed.md) |
 
+[docs/parity.md](docs/parity.md) lists every feature and how each editor
+offers it.
+
 Every editor needs two programs: `epiclang` (to run Banana) and
 `clang-format` 21 or newer (to format).
 [epitech-toolkit](https://github.com/cempack/epitech-toolkit) installs both,

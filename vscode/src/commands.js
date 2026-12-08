@@ -1,0 +1,109 @@
+// VS Code commands for the refactorings and tools that touch several files:
+// header sync, move to header, pass by pointer, extract to a function, move
+// functions to another file, libmy, make, the push guard and lazygit. The
+// work is done by the editor-free modules (header_sync.js, split.js,
+// fixes/*.js, make.js, hooks.js); this file asks for what they need and
+// applies their results.
+"use strict";
+
+const vscode = require("vscode");
+const fs = require("fs");
+const path = require("path");
+const data = require("./data");
+const project = require("./project");
+const state = require("./state");
+const util = require("./util");
+
+const config = () => vscode.workspace.getConfiguration("epitech");
+const formatOptions = () => ({ styleFile: data.styleFile, clangFormat: config().get("format.clangFormat") });
+
+const openDocument = (file) => vscode.workspace.textDocuments.find((document) => document.uri.scheme === "file"
+  && path.resolve(document.fileName) === path.resolve(file));
+
+// An open editor's lines for file (unsaved changes included), or undefined.
+function readOpen(file) {
+  const document = openDocument(file);
+  return document ? document.getText().replace(/\r\n/g, "\n").replace(/\n$/, "").split("\n") : undefined;
+}
+
+// Writes { file: lines }: through the editor for open files (so undo works),
+// straight to disk for the others.
+async function writeFiles(changes) {
+  const edit = new vscode.WorkspaceEdit();
+  let edited = false;
+  for (const [file, lines] of Object.entries(changes)) {
+    const document = openDocument(file);
+    if (document) {
+      edit.replace(document.uri, new vscode.Range(0, 0, document.lineCount, 0), lines.join("\n") + "\n");
+      edited = true;
+    } else {
+      util.writeLines(file, lines);
+    }
+  }
+  if (edited) {
+    await vscode.workspace.applyEdit(edit);
+  }
+}
+
+function currentRoot() {
+  const editor = vscode.window.activeTextEditor;
+  if (editor && editor.document.uri.scheme === "file") {
+    return project.root(editor.document.fileName);
+  }
+  const folder = vscode.workspace.workspaceFolders && vscode.workspace.workspaceFolders[0];
+  return folder && project.root(folder.uri.fsPath);
+}
+
+// The project header, asked (and remembered) when there are several.
+async function projectHeader(root, placeHolder) {
+  const known = util.knownProjectHeader(root, state.get(root));
+  if (known) {
+    return { file: known };
+  }
+  const picked = await vscode.window.showQuickPick(util.headerChoices(root), { placeHolder });
+  if (!picked) {
+    return undefined;
+  }
+  state.update(root, { header: picked });
+  return { file: path.join(root, picked), chosen: true };
+}
+
+// Epitech: Sync the Header's Prototypes.
+async function syncHeader() {
+  const root = currentRoot();
+  if (!root) {
+    vscode.window.showWarningMessage("Open a file of the project first");
+    return;
+  }
+  const sync = require("./header_sync");
+  const target = await projectHeader(root, "Header that gets the prototypes");
+  if (!target) {
+    return;
+  }
+  let dirs = state.get(root).header_dirs;
+  if (!dirs) {
+    const answer = await vscode.window.showInputBox({ prompt: "Directories whose functions go in the header",
+      value: sync.defaultDirs(root).join(" ") });
+    if (!answer || !answer.trim()) {
+      return;
+    }
+    dirs = answer.trim().split(/[\s,]+/);
+  }
+  const result = sync.run(root, { headerFile: target.file, dirs, formatOptions: formatOptions(), read: readOpen,
+    write: false });
+  if (result.error) {
+    vscode.window.showWarningMessage(result.error.replace("no include guard", "no include guard (Epitech: Add an"
+      + " Include Guard adds one)"));
+    return;
+  }
+  await writeFiles({ [result.file]: result.lines });
+  vscode.window.showInformationMessage(result.summary);
+}
+
+function register(context) {
+  context.subscriptions.push(
+    vscode.commands.registerCommand("epitech.syncHeader", syncHeader),
+  );
+}
+
+module.exports = { register, readOpen, writeFiles, projectHeader, currentRoot, syncHeader, fs };

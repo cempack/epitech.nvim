@@ -10,6 +10,7 @@
 //   cli.js lib [path] [name…]  the Pool's libmy functions, into lib/my
 //   cli.js check [path]        Banana and the rules on the whole project
 //   cli.js make [path] [target…]  make at the project's root (bootstrap/ included)
+//   cli.js sync-header [path]  the project header's prototypes from the .c files
 "use strict";
 
 const fs = require("fs");
@@ -24,6 +25,8 @@ const lib = src("lib");
 const parser = src("parser");
 const project = src("project");
 const scaffold = src("scaffold");
+const projectState = src("state");
+const util = src("util");
 
 const tty = process.stdout.isTTY;
 const paint = (code) => (text) => (tty ? `\x1b[${code}m${text}\x1b[0m` : text);
@@ -112,6 +115,44 @@ async function pick(question, items) {
       process.stdout.write(`\x1b[${items.length + 2}A\x1b[J`);
     }
   }
+}
+
+// One item from a numbered list; undefined on an empty answer.
+async function choose(question, items) {
+  console.log(question);
+  items.forEach((item, i) => console.log(`  ${bold(String(i + 1))} ${item}`));
+  const answer = await ask(dim("Number: "));
+  const i = Number(answer) - 1;
+  return Number.isInteger(i) && i >= 0 && i < items.length ? i : undefined;
+}
+
+async function syncHeader(args) {
+  const sync = src("header_sync");
+  const root = project.root(dirOf(args[0]));
+  title(`sync the header of ${path.basename(root)}`);
+  let headerFile = util.knownProjectHeader(root, projectState.get(root));
+  if (!headerFile) {
+    const choices = util.headerChoices(root);
+    const i = await choose("Which header gets the prototypes?", choices);
+    if (i === undefined) {
+      return;
+    }
+    projectState.update(root, { header: choices[i] });
+    headerFile = path.join(root, choices[i]);
+  }
+  let dirs = projectState.get(root).header_dirs;
+  if (!dirs) {
+    const answer = await ask(`Directories whose functions go in the header ${dim("(space-separated)")}: `,
+      sync.defaultDirs(root).join(" "));
+    dirs = (answer || sync.defaultDirs(root).join(" ")).split(/[\s,]+/).filter(Boolean);
+  }
+  const result = sync.run(root, { headerFile, dirs, formatOptions: { styleFile: data.styleFile } });
+  if (result.error) {
+    fail(result.error);
+    return;
+  }
+  ok(result.summary);
+  open(result.file);
 }
 
 async function newProject(args) {
@@ -327,12 +368,13 @@ const USAGE = `epitech tools
   header <file>        the Epitech header (and a guard for a .h)
   lib [path] [my_…]    libmy functions into lib/my
   check [path]         check the whole project
-  make [path] [target] make at the project's root`;
+  make [path] [target] make at the project's root
+  sync-header [path]   the header's prototypes from the .c files`;
 
 async function main() {
   const [command, ...args] = process.argv.slice(2);
   const commands = { "new-project": newProject, bootstrap, "new-file": newFile, header: addHeader, lib: addLib,
-    check: runCheck, make: runMake };
+    check: runCheck, make: runMake, "sync-header": syncHeader };
   if (!commands[command]) {
     console.log(USAGE);
     process.exitCode = command ? 2 : 0;

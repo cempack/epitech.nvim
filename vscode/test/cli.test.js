@@ -11,8 +11,11 @@ const { spawnSync } = require("child_process");
 
 const CLI = path.join(__dirname, "..", "server", "cli.js");
 
+const STATE = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-cli-state-"));
+
 function run(cwd, args, input = "") {
-  const result = spawnSync(process.execPath, [CLI, ...args], { cwd, input, encoding: "utf8" });
+  const result = spawnSync(process.execPath, [CLI, ...args], { cwd, input, encoding: "utf8",
+    env: { ...process.env, XDG_STATE_HOME: STATE } });
   return { code: result.status, out: result.stdout + result.stderr };
 }
 
@@ -75,8 +78,30 @@ test("bootstrap writes bootstrap/ from inside the project", () => {
   assert.ok(fs.existsSync(path.join(dir, "bootstrap", "Makefile")));
 });
 
+test("sync-header writes the prototypes, asking the directories once", () => {
+  const dir = tempDir("proj");
+  run(dir, ["new-project", "."], "\n\n");
+  fs.writeFileSync(path.join(dir, "src", "run.c"), "int run_all(int flags)\n{\n    return flags;\n}\n");
+  const first = run(dir, ["sync-header", "."], "src\n");
+  assert.strictEqual(first.code, 0, first.out);
+  assert.match(first.out, /include\/proj\.h: 1 added/);
+  assert.match(fs.readFileSync(path.join(dir, "include", "proj.h"), "utf8"), /int run_all\(int flags\);/);
+  assert.match(run(dir, ["sync-header", "."]).out, /0 added · 0 changed · 0 removed/);
+});
+
 test("unknown commands print the usage", () => {
   const { code, out } = run(os.tmpdir(), ["nope"]);
   assert.strictEqual(code, 2);
   assert.match(out, /new-project/);
+});
+
+test("lib writes a companion header and includes it from my.h", () => {
+  const dir = tempDir("proj");
+  run(dir, ["new-project", "."], "\n\n");
+  const { code, out } = run(dir, ["lib", ".", "my_show_param_array"]);
+  assert.strictEqual(code, 0, out);
+  assert.match(fs.readFileSync(path.join(dir, "include", "info_param.h"), "utf8"), /struct info_param \{/);
+  assert.match(fs.readFileSync(path.join(dir, "include", "my.h"), "utf8"), /#define MY_H_\n\n    #include "info_param.h"\n/);
+  assert.match(fs.readFileSync(path.join(dir, "lib", "my", "my_show_param_array.c"), "utf8"),
+    /#include "\.\.\/\.\.\/include\/info_param\.h"/);
 });

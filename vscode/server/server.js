@@ -41,7 +41,9 @@ const makefile = src("makefile");
 const project = src("project");
 const rules = src("rules");
 const scaffold = src("scaffold");
+const projectState = src("state");
 const ts = src("ts");
+const util = src("util");
 
 const VERSION = (() => {
   try {
@@ -519,6 +521,10 @@ function sourceActions(document, wanted, context) {
       kind: CodeActionKind.Source, command: command("New project", "epitech.newProject", uriOf(dir),
         scaffold.libraryFlags([0, 1])) });
   }
+  if (isC(file)) {
+    result.push({ title: "Epitech: sync the header's prototypes (C-H1)", kind: CodeActionKind.Source,
+      command: command("Sync the header", "epitech.syncHeader", document.uri) });
+  }
   result.push({ title: "Epitech: check the whole project", kind: CodeActionKind.Source,
     command: command("Check the project", "epitech.checkProject", document.uri) });
   const silenced = ignored.ignored(root, file);
@@ -813,7 +819,63 @@ async function setIgnored(uri, scope, value) {
   connection.window.showInformationMessage(`Epitech warnings ${value ? "off" : "back on"} in this ${scope}`);
 }
 
+// An open document's lines (unsaved changes included), or undefined.
+function readOpen(file) {
+  const document = documents.get(uriOf(file));
+  return document ? linesOf(document.getText().replace(/\n$/, "")) : undefined;
+}
+
+// Writes { file: lines }: open documents through the editor (undo works),
+// the others straight to disk.
+async function writeFiles(label, changes) {
+  const edits = {};
+  for (const [file, lines] of Object.entries(changes)) {
+    const document = documents.get(uriOf(file));
+    if (document) {
+      edits[document.uri] = [{ range: range(0, 0, document.lineCount, 0), newText: lines.join("\n") + "\n" }];
+    } else {
+      util.writeLines(file, lines);
+    }
+  }
+  if (Object.keys(edits).length > 0) {
+    await apply(label, { changes: edits });
+  }
+}
+
+// The project header; with several, the user picks one from a message's
+// buttons (LSP has no list picker), and it's remembered.
+async function pickHeader(root, question) {
+  const known = util.knownProjectHeader(root, projectState.get(root));
+  if (known) {
+    return known;
+  }
+  const choices = util.headerChoices(root);
+  const picked = await connection.window.showInformationMessage(question, ...choices.map((title) => ({ title })));
+  if (!picked) {
+    return undefined;
+  }
+  projectState.update(root, { header: picked.title });
+  return path.join(root, picked.title);
+}
+
+async function syncHeader(uri) {
+  const root = project.root(fileOf(uri));
+  const headerFile = await pickHeader(root, "Which header gets the prototypes?");
+  if (!headerFile) {
+    return;
+  }
+  const result = src("header_sync").run(root, { headerFile, formatOptions: formatOptions(), read: readOpen,
+    write: false });
+  if (result.error) {
+    connection.window.showWarningMessage(result.error);
+    return;
+  }
+  await writeFiles("Sync the header", { [result.file]: result.lines });
+  connection.window.showInformationMessage(result.summary);
+}
+
 const COMMANDS = {
+  "epitech.syncHeader": syncHeader,
   "epitech.extractMacro": extractMacro,
   "epitech.insertHeader": insertHeader,
   "epitech.newBootstrap": newBootstrap,

@@ -32,6 +32,7 @@ async function until(condition, label) {
 }
 
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-ext-")));
+process.env.EPITECH_STATE_FILE = path.join(dir, "state", "projects.json");
 const context = { subscriptions: [], globalState: fake.memento };
 const git = (...args) => spawnSync("git", args, { cwd: dir });
 
@@ -353,6 +354,33 @@ test("the extension updates itself from the latest release", async () => {
 });
 
 // Last: it activates the extension again, without its parser.
+// A project of its own under dir: { path: text }.
+function subProject(name, files) {
+  const root = path.join(dir, name);
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), text);
+  }
+  spawnSync("git", ["add", "-A"], { cwd: root });
+  return root;
+}
+
+test("syncs the header's prototypes, asking for the directories once", async () => {
+  const root = subProject("synced", {
+    "Makefile": "NAME = synced\n",
+    "include/synced.h": "#ifndef SYNCED_H_\n    #define SYNCED_H_\n\nint gone(void);\n\n#endif\n",
+    "src/run.c": "int run(int flags)\n{\n    return flags;\n}\n",
+  });
+  const document = fake.readDocument(path.join(root, "src", "run.c"));
+  fake.vscode.window.activeTextEditor = fake.editor(document);
+  fake.registry.inputs.push("src");
+  await fake.registry.commands["epitech.syncHeader"]();
+  assert.match(fs.readFileSync(path.join(root, "include", "synced.h"), "utf8"), /int gone\(void\);\n\nint run\(int flags\);\n/);
+  assert.match(fake.registry.messages.at(-1).text, /include\/synced.h: 1 added · 0 changed · 0 removed/);
+  await fake.registry.commands["epitech.syncHeader"]();
+  assert.match(fake.registry.messages.at(-1).text, /0 added · 0 changed · 0 removed/, "no question the second time");
+});
+
 test("without the C parser, every command is still there", async () => {
   const parser = require("../src/parser");
   const init = parser.init;

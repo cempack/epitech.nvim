@@ -70,6 +70,12 @@
         "category": "Epitech"
       },
       {
+        "command": "epitech.syncHeader",
+        "title": "Sync the Header's Prototypes",
+        "category": "Epitech",
+        "icon": "$(sync)"
+      },
+      {
         "command": "epitech.explainRule",
         "title": "Explain a Coding Style Rule",
         "category": "Epitech",

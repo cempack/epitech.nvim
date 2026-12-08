@@ -117,6 +117,7 @@ ours = [
     task("new file", "new-file", here),
     task("add header and guard", "header", "$ZED_FILE", hide="on_success"),
     task("add libmy functions", "lib", here),
+    task("sync header prototypes", "sync-header", here),
     task("check project", "check", here),
     task("make", "make", here),
     task("make re", "make", here, "re"),
