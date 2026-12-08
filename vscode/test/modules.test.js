@@ -131,6 +131,9 @@ test("headers and guards match the plugin's", { skip: !hasNvim && "needs nvim" }
     return vim.api.nvim_buf_get_lines(buf, 0, -1, false)`);
   const actual = header.guard(["#pragma once", "", "int f(void);", "#if A", "#define B", "#endif"], "/tmp/epitech_guard_test.h");
   assert.deepStrictEqual(actual.lines, expected);
+  const names = ["café.h", "über_x.h", "42.h", "my-lib.h"];
+  assert.deepStrictEqual(names.map(header.guardName), lua(`local h = require("epitech.header")
+    return vim.tbl_map(h.guard_name, vim.json.decode(${JSON.stringify(JSON.stringify(names))}))`), "guard names");
 });
 
 test("project root, name and include directories", () => {

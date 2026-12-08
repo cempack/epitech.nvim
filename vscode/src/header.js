@@ -73,7 +73,10 @@ function newHeader(lines, style, project, description, year) {
 
 // my_macro_abs.h gives MY_MACRO_ABS_H_.
 function guardName(filename) {
-  let guard = path.basename(filename).replace(/[^A-Za-z0-9]/g, "_").toUpperCase() + "_";
+  // Byte by byte, like header.lua: a non-ASCII character is one _ per UTF-8
+  // byte (café.h: CAF___H_).
+  const bytes = Array.from(Buffer.from(path.basename(filename), "utf8"), (byte) => String.fromCharCode(byte));
+  let guard = bytes.map((char) => (/[A-Za-z0-9]/.test(char) ? char : "_")).join("").toUpperCase() + "_";
   if (!/^[A-Z]/.test(guard)) {
     guard = "HEADER_" + guard;
   }
