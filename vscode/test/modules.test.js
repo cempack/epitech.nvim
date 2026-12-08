@@ -252,3 +252,22 @@ test("the project check skips tracked files deleted from disk", async () => {
   assert.ok(!result.entries.some((entry) => entry.file.endsWith("gone.c")));
   fs.rmSync(dir, { recursive: true });
 });
+
+test("a download whose body fails leaves no temporary directory", async () => {
+  const update = require("../src/update");
+  const left = () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith("epitech-vsix-"));
+  const before = left();
+  update.setFetch(async () => ({ ok: true, arrayBuffer: async () => {
+    throw new Error("connection reset");
+  } }));
+  try {
+    await assert.rejects(update.download("https://example/epitech.vsix"), /connection reset/);
+    assert.deepStrictEqual(left(), before);
+    update.setFetch(async () => ({ ok: true, arrayBuffer: async () => Buffer.from("vsix") }));
+    const file = await update.download("https://example/epitech.vsix");
+    assert.strictEqual(fs.readFileSync(file, "utf8"), "vsix");
+    fs.rmSync(path.dirname(file), { recursive: true });
+  } finally {
+    update.setFetch((...args) => fetch(...args));
+  }
+});

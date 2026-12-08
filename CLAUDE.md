@@ -1076,6 +1076,8 @@ Per feature: what it does, its commands and keys, its config keys, and its requi
 
 - **A bad `epitech.diagnostics.args` no longer crashes Banana** (bug hunt, VS Code): `banana.run` built its arguments before the Promise, so a setting that wasn't an array (a string passed `concat` and then `spawn` threw synchronously; a number threw on `.concat`) escaped as an unhandled rejection from `runBanana`, which called it outside its `try`, and Banana stayed silent. `checkerArgs` keeps an array of strings and falls back to `-x c -fsyntax-only`; the whole body now runs inside the Promise, so `run` never throws (the language server's `runBanana` is covered the same way). Tested in `vscode/test/modules.test.js`. Commit `fix(vscode): fall back to the default Banana arguments when the setting is malformed`.
 
+- **A failed update download leaves no temporary directory** (bug hunt, VS Code): `update.download` made its `epitech-vsix-*` directory before reading the response body, so a connection dropped mid-body threw with the directory (and the caller never got its path to remove). The body is read first and the directory is removed here when the write fails. Tested in `vscode/test/modules.test.js`. Commit `fix(vscode): remove the temporary directory when an update download fails`.
+
 ## 14. Not in scope
 
 Considered and not picked: a habit tracker for broken rules, a guard for the other unsupported syntax (`__attribute__`, `\e`, `#if` in `.c` files), a fix that moves comments out of functions, a forbidden-functions checker, Valgrind results in quickfix, a Criterion test runner and a review by a local model. Don't build them unless Elliot asks.

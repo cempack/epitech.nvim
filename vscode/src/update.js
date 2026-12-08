@@ -70,9 +70,17 @@ async function download(url) {
   if (!response.ok) {
     throw new Error(`download failed (${response.status})`);
   }
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-vsix-")), "epitech.vsix");
-  fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
-  return file;
+  // The caller only learns the path when this returns: whatever fails after
+  // the directory exists removes it here.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-vsix-"));
+  try {
+    const file = path.join(dir, "epitech.vsix");
+    fs.writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+    return file;
+  } catch (error) {
+    fs.rmSync(dir, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 // Whether epitech-toolkit manages this machine: its epitech command is
