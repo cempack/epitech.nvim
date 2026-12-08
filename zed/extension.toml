@@ -1,6 +1,6 @@
 id = "epitech"
 name = "Epitech"
-version = "0.1.0"
+version = "0.1.32"
 schema_version = 1
 authors = ["Elliot Moreau"]
 description = "Epitech coding style for C: Banana reports, hints, quick fixes, the formatter, function and depth meters, headers, guards and project scaffolding"
