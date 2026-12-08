@@ -72,6 +72,10 @@ else
     printf '%s\n' 'Skipping formatter tests: epiclang or ~/.vim/epitech.vim is missing'
 fi
 
+# The Zed installer and its updater, run against a temporary HOME with a local
+# archive and fake systemctl/curl (no network, no terminal).
+bash "$EPITECH_NVIM_DIR/test/zed-install.sh"
+
 # The VS Code extension (vscode/): its own tests, which also check that it
 # formats, scaffolds and measures like this plugin. They need node and the
 # extension's npm dependencies (cd vscode && npm ci).

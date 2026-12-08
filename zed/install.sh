@@ -105,7 +105,7 @@ configure_tasks() {
     mkdir -p "$config"
     local status=0
     TASKS="$config/tasks.json" TOOLS="$TOOLS" python3 - <<'PY' || status=$?
-import json, os, re, sys
+import json, os, shutil, sys
 
 path, tools = os.environ["TASKS"], os.environ["TOOLS"]
 def task(label, *args, hide="never"):
@@ -146,9 +146,17 @@ def strip(text):
                 i += 1
         elif text.startswith("/*", i):
             i = text.find("*/", i + 2); i = n if i < 0 else i + 2
+        elif c in "}]":
+            # A trailing comma: the last token before the closer is a comma.
+            k = len(out) - 1
+            while k >= 0 and out[k].isspace():
+                k -= 1
+            if k >= 0 and out[k] == ",":
+                del out[k]
+            out.append(c); i += 1
         else:
             out.append(c); i += 1
-    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+    return "".join(out)
 
 plain = strip(text)
 try:
@@ -163,9 +171,11 @@ if merged == current:
     sys.exit(0)
 if plain.strip() != text.strip() and os.environ.get("REWRITE") != "1":
     sys.exit(4)
-if os.path.exists(path):
-    os.replace(path, path + ".bak")
-with open(path, "w", encoding="utf-8") as out:
+# Write through a symlink (dotfiles) instead of replacing it; the backup is a copy.
+target = os.path.realpath(path)
+if os.path.exists(target):
+    shutil.copy2(target, path + ".bak")
+with open(target, "w", encoding="utf-8") as out:
     json.dump(merged, out, indent=2, ensure_ascii=False)
     out.write("\n")
 sys.exit(5)
@@ -197,7 +207,7 @@ configure_keys() {
         return
     fi
     KEYMAP="$keymap" python3 - <<'PY' || status=$?
-import json, os, re, sys
+import json, os, shutil, sys
 
 path = os.environ["KEYMAP"]
 keys = {
@@ -226,9 +236,17 @@ def strip(text):
                 i += 1
         elif text.startswith("/*", i):
             i = text.find("*/", i + 2); i = n if i < 0 else i + 2
+        elif c in "}]":
+            # A trailing comma: the last token before the closer is a comma.
+            k = len(out) - 1
+            while k >= 0 and out[k].isspace():
+                k -= 1
+            if k >= 0 and out[k] == ",":
+                del out[k]
+            out.append(c); i += 1
         else:
             out.append(c); i += 1
-    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+    return "".join(out)
 
 plain = strip(text)
 try:
@@ -237,7 +255,11 @@ except json.JSONDecodeError:
     sys.exit(3)
 if not isinstance(current, list):
     sys.exit(3)
-spawn = lambda value: value == "task::Spawn" or (isinstance(value, list) and value[:1] == ["task::Spawn"])
+# Ours: a task::Spawn of one of our "epitech: ..." tasks (an older label
+# included). The user's own task on one of our keys stays.
+def is_ours(value):
+    return (isinstance(value, list) and len(value) == 2 and value[0] == "task::Spawn" and isinstance(value[1], dict)
+            and str(value[1].get("task_name", "")).startswith("epitech: "))
 merged, taken = [], set()
 for block in current:
     if not isinstance(block, dict) or not isinstance(block.get("bindings"), dict):
@@ -245,7 +267,7 @@ for block in current:
         continue
     bindings = {}
     for key, value in block["bindings"].items():
-        if key in ours and spawn(value):
+        if key in ours and (value == ours[key] or is_ours(value)):
             continue
         if key in ours:
             taken.add(key)
@@ -257,9 +279,11 @@ if merged == current:
     sys.exit(0)
 if plain.strip() != text.strip() and os.environ.get("REWRITE") != "1":
     sys.exit(4)
-if os.path.exists(path):
-    os.replace(path, path + ".bak")
-with open(path, "w", encoding="utf-8") as out:
+# Write through a symlink (dotfiles) instead of replacing it; the backup is a copy.
+target = os.path.realpath(path)
+if os.path.exists(target):
+    shutil.copy2(target, path + ".bak")
+with open(target, "w", encoding="utf-8") as out:
     json.dump(merged, out, indent=2, ensure_ascii=False)
     out.write("\n")
 if taken:
@@ -290,6 +314,12 @@ install_timer() {
     fi
     local units="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
     mkdir -p "$units"
+    # systemd unquotes the path and expands % and $: escape them.
+    local exec_path="$TOOLS"
+    exec_path="${exec_path//\\/\\\\}"
+    exec_path="${exec_path//\"/\\\"}"
+    exec_path="${exec_path//%/%%}"
+    exec_path="${exec_path//\$/\$\$}"
     cat > "$units/epitech-zed-update.service" <<UNIT
 [Unit]
 Description=Update the Epitech extension for Zed
@@ -297,7 +327,7 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=$TOOLS update --quiet
+ExecStart="$exec_path" update --quiet
 UNIT
     cat > "$units/epitech-zed-update.timer" <<'UNIT'
 [Unit]
@@ -343,7 +373,7 @@ configure() {
     mkdir -p "$config"
     local status=0
     SETTINGS="$settings" SNIPPET="$SNIPPET" python3 - <<'PY' || status=$?
-import json, os, re, sys
+import json, os, shutil, sys
 
 path = os.environ["SETTINGS"]
 want = json.loads(os.environ["SNIPPET"])
@@ -367,9 +397,17 @@ def strip(text):
                 i += 1
         elif text.startswith("/*", i):
             i = text.find("*/", i + 2); i = n if i < 0 else i + 2
+        elif c in "}]":
+            # A trailing comma: the last token before the closer is a comma.
+            k = len(out) - 1
+            while k >= 0 and out[k].isspace():
+                k -= 1
+            if k >= 0 and out[k] == ",":
+                del out[k]
+            out.append(c); i += 1
         else:
             out.append(c); i += 1
-    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+    return "".join(out)
 
 plain = strip(text)
 try:
@@ -402,9 +440,11 @@ if merged == current:
     sys.exit(0)
 if plain.strip() != text.strip() and os.environ.get("REWRITE") != "1":
     sys.exit(4)
-if os.path.exists(path):
-    os.replace(path, path + ".bak")
-with open(path, "w", encoding="utf-8") as out:
+# Write through a symlink (dotfiles) instead of replacing it; the backup is a copy.
+target = os.path.realpath(path)
+if os.path.exists(target):
+    shutil.copy2(target, path + ".bak")
+with open(target, "w", encoding="utf-8") as out:
     json.dump(merged, out, indent=2, ensure_ascii=False)
     out.write("\n")
 sys.exit(5)

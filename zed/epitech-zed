@@ -78,7 +78,9 @@ cli() {
 update() {
     local quiet="${1:-}" latest current tmp
     latest="$(latest_version)" || { [ -n "$quiet" ] || echo "can't reach GitHub" >&2; return 1; }
-    current="$(installed_version)"
+    # Not installed (no extension.toml): current stays empty and the installer
+    # below puts the extension in place.
+    current="$(installed_version || true)"
     if [ "$latest" = "$current" ]; then
         [ -n "$quiet" ] || echo "Epitech for Zed is up to date ($current)"
         return 0
