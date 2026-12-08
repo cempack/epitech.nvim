@@ -59,6 +59,25 @@ test("Banana runs through epiclang with the project's flags", async () => {
   fs.rmSync(dir, { recursive: true });
 });
 
+test("a setting that isn't a list of strings falls back to the default arguments", async () => {
+  const dir = tempDir("epitech-");
+  fs.writeFileSync(path.join(dir, "main.c"), "int main(void)\n{\n}\n");
+  const fake = path.join(dir, "epiclang");
+  fs.writeFileSync(fake, `#!/bin/sh\necho "$@" > "${dir}/args"\n`);
+  fs.chmodSync(fake, 0o755);
+  for (const args of ["-fsyntax-only", 3, { a: 1 }, [1, 2], null]) {
+    let job;
+    assert.doesNotThrow(() => {
+      job = banana.run(path.join(dir, "main.c"), { cmd: fake, args });
+    }, `${JSON.stringify(args)}`);
+    assert.deepStrictEqual(await job.promise, []);
+    assert.match(fs.readFileSync(path.join(dir, "args"), "utf8"), /^-x c -fsyntax-only /);
+  }
+  await banana.run(path.join(dir, "main.c"), { cmd: fake, args: ["-x", "c", "-Wall"] }).promise;
+  assert.match(fs.readFileSync(path.join(dir, "args"), "utf8"), /^-x c -Wall /);
+  fs.rmSync(dir, { recursive: true });
+});
+
 test("budgets and depths match the plugin's", { skip: !hasNvim && "needs nvim" }, async () => {
   await parser.init();
   for (const fixture of ["test/fixtures/budget/functions.c", "test/fixtures/ts/functions.c",

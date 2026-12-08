@@ -1074,6 +1074,8 @@ Per feature: what it does, its commands and keys, its config keys, and its requi
 
 - **A bare `struct x { … };` can move to the header** (bug hunt). `fixes/move_header.lua` counted the `;` after the closing brace (a sibling of the specifier) as other code on the last row, so a struct without a typedef got no "Move to include/x.h" action. `extent(node)` now covers that `;` in `rows` and `shares_line`; `vscode/src/fixes/move_header.js` has the same `endOf`. Tests in `test/move_header.lua` and `vscode/test/refactor.test.js`.
 
+- **A bad `epitech.diagnostics.args` no longer crashes Banana** (bug hunt, VS Code): `banana.run` built its arguments before the Promise, so a setting that wasn't an array (a string passed `concat` and then `spawn` threw synchronously; a number threw on `.concat`) escaped as an unhandled rejection from `runBanana`, which called it outside its `try`, and Banana stayed silent. `checkerArgs` keeps an array of strings and falls back to `-x c -fsyntax-only`; the whole body now runs inside the Promise, so `run` never throws (the language server's `runBanana` is covered the same way). Tested in `vscode/test/modules.test.js`. Commit `fix(vscode): fall back to the default Banana arguments when the setting is malformed`.
+
 ## 14. Not in scope
 
 Considered and not picked: a habit tracker for broken rules, a guard for the other unsupported syntax (`__attribute__`, `\e`, `#if` in `.c` files), a fix that moves comments out of functions, a forbidden-functions checker, Valgrind results in quickfix, a Criterion test runner and a review by a local model. Don't build them unless Elliot asks.
