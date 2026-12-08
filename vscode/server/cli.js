@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The Epitech tools from a terminal, for editors without commands of their
-// own: Zed runs these as tasks ("Epitech: New Project"… in its command
-// palette). Same code as the language server and the VS Code extension.
+// own: Zed runs these as tasks ("epitech: new project"… in its task picker,
+// alt-shift-t). Same code as the language server and the VS Code extension.
 //
 //   cli.js new-project [dir]   a project that passes Banana (asks its libraries)
 //   cli.js bootstrap [path]    the subject's bootstrap/ for the project at path

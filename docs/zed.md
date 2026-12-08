@@ -11,9 +11,10 @@ curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/zed/insta
 ```
 
 The script installs the extension and sets Zed up for it: Epitech formatting
-for C, `.h` files treated as C, inlay hints on. It keeps the settings you
+for C, `.h` files treated as C, inlay hints on, `epitech` in the command
+palette. It keeps the settings you
 already have (and a `settings.json.bak`), adds the Epitech tasks to Zed's
-palette and sets up the daily update. Then restart Zed. Works on Arch,
+task picker and sets up the daily update. Then restart Zed. Works on Arch,
 Ubuntu and macOS (no updater timer there: run `epitech-zed update`).
 
 The first time you open a `.c` file, the extension downloads its language
@@ -31,10 +32,13 @@ Banana's errors and clang-format 21+ for formatting; the
 - **Hints** for what graders check: magic numbers, missing `static`, `const`.
 - **Snippets**: type `main`, `fn`, `sw`, `fori`…
 
-## The tools: `ctrl-shift-p` → `task: spawn` → `epitech: …`
+## The tools: `ctrl-shift-p`, type `epitech`, Enter
 
-Everything you'd run as a command lives in Zed's task list (type `epitech`
-to filter it). Each runs in Zed's terminal and asks what it needs:
+Zed extensions can't add commands, so the tools are Zed tasks. The
+installer makes `epitech` in the command palette an alias of `task: spawn`:
+`ctrl-shift-p`, type `epitech`, Enter, and the task list opens with the
+`epitech: …` tasks (`alt-shift-t` opens it too). Each task runs in Zed's terminal and asks
+what it needs:
 
 | Task | Does |
 |---|---|
@@ -48,8 +52,7 @@ to filter it). Each runs in Zed's terminal and asks what it needs:
 | **epitech: make**, **make re**, **make debug**, **make tests_run**, **make fclean** | at the project's root, even from a subfolder or `bootstrap/` |
 | **epitech: update the extension** | right now instead of waiting for the daily update |
 
-`alt-shift-t` opens the task list directly. The same tools work from any
-terminal: `epitech-zed new-project`, `epitech-zed check`…
+The same tools work from any terminal: `epitech-zed new-project`, `epitech-zed check`…
 
 ## Quick fixes: `ctrl-.`
 

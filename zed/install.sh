@@ -9,8 +9,9 @@
 # server on its own Node and downloads it on first use.
 #
 # It also installs epitech-zed (the tools: new project, bootstrap, new file,
-# header, libmy, check, make) with tasks for them in Zed's command palette
-# ("task: spawn", then "epitech: ..."), and a daily timer that updates the
+# header, libmy, check, make) with tasks for them in Zed's task picker
+# (ctrl-shift-p, type epitech, Enter: an alias for "task: spawn"; or
+# alt-shift-t), and a daily timer that updates the
 # extension (epitech-zed update does it by hand).
 # EPITECH_ZED_ARCHIVE=path/to/epitech-zed.tar.gz installs a local build;
 # EPITECH_ZED_UPDATE=1 asks nothing (the updater runs it that way).
@@ -88,13 +89,13 @@ install_tools() {
     elif curl -fsSL "https://raw.githubusercontent.com/$REPO/main/zed/epitech-zed" -o "$TOOLS.new"; then
         chmod 755 "$TOOLS.new" && mv "$TOOLS.new" "$TOOLS"
     else
-        warn "couldn't download epitech-zed: the palette's Epitech tasks won't work"
+        warn "couldn't download epitech-zed: the Epitech tasks won't work"
         return
     fi
     if [ -d "$HOME/.local/bin" ]; then
         ln -sf "$TOOLS" "$HOME/.local/bin/epitech-zed"
     fi
-    ok "epitech-zed installed (the tools behind the palette's \"epitech: ...\" tasks)"
+    ok "epitech-zed installed (the tools behind the \"epitech: ...\" tasks)"
 }
 
 # Zed's global tasks: every "epitech: ..." entry is ours and replaced; the
@@ -170,15 +171,15 @@ with open(path, "w", encoding="utf-8") as out:
 sys.exit(5)
 PY
     case "$status" in
-        0 | 5) ok "Epitech tasks in Zed's palette (task: spawn, then \"epitech: ...\")" ;;
+        0 | 5) ok "Epitech tasks in Zed (ctrl-shift-p, type epitech, Enter)" ;;
         4)
             if ask "Zed's tasks.json has comments, which rewriting it drops (a .bak is kept). Rewrite?" n; then
                 REWRITE=1 configure_tasks
             else
-                warn "tasks.json left alone: the Epitech tasks aren't in the palette"
+                warn "tasks.json left alone: the Epitech tasks aren't in the task picker"
             fi
             ;;
-        *) warn "${config/#$HOME/~}/tasks.json doesn't parse: the Epitech tasks aren't in the palette" ;;
+        *) warn "${config/#$HOME/~}/tasks.json doesn't parse: the Epitech tasks aren't in the task picker" ;;
     esac
 }
 
@@ -222,6 +223,7 @@ UNIT
 
 SNIPPET='{
   "file_types": { "C": ["h"] },
+  "command_aliases": { "epitech": "task: spawn" },
   "languages": {
     "C": {
       "formatter": { "language_server": { "name": "epitech" } },
@@ -371,8 +373,8 @@ main() {
     check_clang_format
     command -v epiclang >/dev/null || warn "epiclang not found: Banana's reports are off (hints, meters, fixes and formatting still work)"
     printf '\n  %sRestart Zed%s, then open a .c file. The first one downloads the language server.\n' "$bold" "$reset" >&2
-    printf '  The tools: %sctrl-shift-p%s, %stask: spawn%s, then %sepitech: new project%s, new file, check project...\n\n' \
-        "$bold" "$reset" "$bold" "$reset" "$bold" "$reset" >&2
+    printf '  The tools: %sctrl-shift-p%s, type %sepitech%s, Enter: new project, new file, check project...\n\n' \
+        "$bold" "$reset" "$bold" "$reset" >&2
 }
 
 main "$@"

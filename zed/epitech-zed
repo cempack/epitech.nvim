@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The Epitech tools for Zed, installed by zed/install.sh. Zed's tasks run it
-# ("epitech: new project"… in the command palette, task: spawn):
+# ("epitech: new project"… in the task picker: alt-shift-t, task: spawn):
 #
 #   epitech-zed new-project | bootstrap | new-file | header | lib | check [path]
 #   epitech-zed update [--quiet]   update the extension (a daily timer runs it)
