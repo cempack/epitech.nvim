@@ -171,6 +171,26 @@ end, actions), {
 h.assert_equal(actions[3].edit.changes["file:///x.c"][1].newText, "#include <string.h>\n", "include-cleaner fix")
 h.assert_equal(actions[1].edit.changes["file:///x.c"][1].newText, "#include <stdlib.h>\n", "quick fix edit")
 
+-- Without a buffer (a completionItem/resolve), the current one's includes
+-- count: <stdio.h> isn't added twice.
+vim.api.nvim_set_current_buf(buf)
+local resolved = require("epitech.clangd").fix_completion({ label = "printf", filterText = "printf",
+  additionalTextEdits = { { newText = "#include <bits/stdio2.h>\n",
+    range = { start = { line = 0, character = 0 }, ["end"] = { line = 0, character = 0 } } } } }, nil)
+h.assert_equal(resolved.additionalTextEdits, nil, "no duplicate include without a bufnr")
+
+-- An action whose include goes, but that keeps another edit, doesn't name
+-- the header it no longer adds.
+local mixed = require("epitech.clangd").fix_code_actions({
+  { title = "Include <bits/stdio2.h> for symbol printf", kind = "quickfix",
+    edit = { changes = { ["file:///x.c"] = {
+      { newText = "#include <bits/stdio2.h>\n", range = { start = { line = 0, character = 0 },
+        ["end"] = { line = 0, character = 0 } } },
+      { newText = "x", range = { start = { line = 3, character = 0 }, ["end"] = { line = 3, character = 0 } } },
+    } } } },
+}, buf)
+h.assert_equal(mixed, {}, "no action naming a dropped header")
+
 -- Only clangd is touched, and only once.
 local before = client.request
 clangd.attach(client)

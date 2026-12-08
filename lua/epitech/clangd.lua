@@ -112,6 +112,9 @@ end
 -- a header twice.
 local function included(bufnr)
   local headers = {}
+  -- A completionItem/resolve may come without a buffer: it's the one being
+  -- edited.
+  bufnr = bufnr or vim.api.nvim_get_current_buf()
   if bufnr and vim.api.nvim_buf_is_valid(bufnr) then
     for _, line in ipairs(vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)) do
       local header = line:match('^%s*#%s*include%s*[<"]([^>"]+)[>"]')
@@ -234,16 +237,23 @@ function M.fix_code_actions(result, bufnr)
     if not changed then
       kept[#kept + 1] = action
     elseif not empty then
-      -- The title names the header the edits now add.
+      -- The title names the header the edits now add; an action whose
+      -- include was dropped would name one it no longer adds, so it goes.
+      local adds = false
       for _, new_list in ipairs(action_edit_lists(action)) do
         for _, edit in ipairs(new_list.edits) do
           local header = (edit.newText or ""):match("#include%s*(<[^>]+>)")
-          if header and action.title then
-            action.title = action.title:gsub('[<"][^>"]+[>"]', header, 1)
+          if header then
+            adds = true
+            if action.title then
+              action.title = action.title:gsub('[<"][^>"]+[>"]', header, 1)
+            end
           end
         end
       end
-      kept[#kept + 1] = action
+      if adds then
+        kept[#kept + 1] = action
+      end
     end
   end
   return kept
