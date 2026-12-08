@@ -24,10 +24,12 @@ h.assert_equal(found, {
   { 74, "C-A1 str is never modified → char const *str" },
   { 112, "C-A1 value is never modified → int const *value" },
   { 128, "C-A1 point is never modified → position_t const *point" },
+  { 133, "C-A1 src is never modified → char const *src" },
+  { 146, "C-A1 s is never modified → char const *s" },
   { 92, "C-A2 holds a length → size_t?" },
   { 93, "C-A2 holds a size → size_t?" },
   { 97, "C-A2 holds a length → size_t?" },
-}, "C-A1 on read-only pointers (not on writes, calls to non-const parameters, returns, struct members copied out,"
+}, "C-A1 on read-only pointers (not on writes, *p++ writes, calls to non-const parameters, returns, struct members copied out,"
   .. " addresses taken, va_arg, or values of types that may be arrays such as va_list and jmp_buf) and C-A2 on ints"
   .. " from strlen, my_strlen and sizeof")
 

@@ -100,8 +100,21 @@ function safeUse(identifier, lookup, copyable) {
     return access(parent, lookup, !copyable) === "read";
   } else if (type === "field_expression" && same(parent.childForFieldName("argument"), child)) {
     return parent.child(1).text === "->" && access(parent, lookup, true) === "read";
-  } else if (type === "update_expression" || type === "sizeof_expression") {
+  } else if (type === "sizeof_expression") {
     return true;
+  } else if (type === "update_expression") {
+    // p++ moves the local pointer; what matters is what's done with its
+    // value (`*dest++ = c` writes through it).
+    const [outer, inner] = up(parent);
+    const outerType = outer && outer.type;
+    if (!outer || outerType === "expression_statement" || outerType === "for_statement") {
+      return true;
+    } else if (outerType === "pointer_expression" && operator(outer) === "*") {
+      return access(outer, lookup, !copyable) === "read";
+    } else if (outerType === "argument_list") {
+      return constArgument(outer.parent, inner, lookup);
+    }
+    return false;
   } else if (type === "assignment_expression") {
     return same(parent.childForFieldName("left"), child);
   } else if (type === "unary_expression") {

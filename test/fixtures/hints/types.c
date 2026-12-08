@@ -129,3 +129,26 @@ int print_point(position_t *point)
 {
     return show_point(*point);
 }
+
+void copy_string(char *dest, char *src)
+{
+    while (*src) {
+        *dest++ = *src++;
+    }
+    *dest = '\0';
+}
+
+void set_second(char *s)
+{
+    *++s = 'a';
+}
+
+int count_chars(char *s)
+{
+    int n = 0;
+
+    while (*s++) {
+        n++;
+    }
+    return n;
+}

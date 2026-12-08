@@ -123,8 +123,21 @@ local function safe_use(id, source, lookup, copyable)
     return access(parent, source, lookup, not copyable) == "read"
   elseif type == "field_expression" and same(parent:field("argument")[1], child) then
     return ts.text(parent:child(1), source) == "->" and access(parent, source, lookup, true) == "read"
-  elseif type == "update_expression" or type == "sizeof_expression" then
+  elseif type == "sizeof_expression" then
     return true
+  elseif type == "update_expression" then
+    -- p++ moves the local pointer; what matters is what's done with its
+    -- value (`*dest++ = c` writes through it).
+    local outer, inner = up(parent)
+    local outer_type = outer and outer:type()
+    if not outer or outer_type == "expression_statement" or outer_type == "for_statement" then
+      return true
+    elseif outer_type == "pointer_expression" and operator(outer, source) == "*" then
+      return access(outer, source, lookup, not copyable) == "read"
+    elseif outer_type == "argument_list" then
+      return const_argument(outer:parent(), inner, source, lookup)
+    end
+    return false
   elseif type == "assignment_expression" then
     return same(parent:field("left")[1], child)
   elseif type == "unary_expression" then
