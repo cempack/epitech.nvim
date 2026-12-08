@@ -38,6 +38,61 @@ local function constant(node, source)
     or (type == "identifier" and ts.text(node, source):match("^[A-Z][A-Z0-9_]*$") ~= nil)
 end
 
+local ESCAPES = { n = 10, t = 9, r = 13, a = 7, b = 8, f = 12, v = 11, ["\\"] = 92, ["'"] = 39, ['"'] = 34,
+  ["?"] = 63 }
+
+-- The value of a one-character literal ('a', '\n', '\0', '\x41'), or nil:
+-- 'a' and 97 are the same case label.
+local function char_value(text)
+  local inner = text:match("^'(.*)'$")
+  if not inner then
+    return nil
+  elseif #inner == 1 and inner ~= "\\" and inner:byte() < 128 then
+    return inner:byte()
+  elseif inner:match("^\\[0-7][0-7]?[0-7]?$") then
+    return tonumber(inner:sub(2), 8)
+  elseif inner:match("^\\x%x+$") then
+    return tonumber(inner:sub(3), 16)
+  end
+  return ESCAPES[inner:match("^\\(.)$") or ""]
+end
+
+-- The names the file declares as variables (or parameters): an UPPER_SNAKE
+-- one is a const variable, which C doesn't accept as a case label.
+local function variable_names(root, source)
+  local names = {}
+  local function walk(node)
+    for child in node:iter_children() do
+      local type = child:type()
+      if type == "declaration" or type == "parameter_declaration" then
+        for _, declarator in ipairs(child:field("declarator")) do
+          local name = ts.declared_name(declarator)
+          if name then
+            names[ts.text(name, source)] = true
+          end
+        end
+      end
+      if child:named_child_count() > 0 then
+        walk(child)
+      end
+    end
+  end
+  walk(root)
+  return names
+end
+
+-- The key two equal case labels share.
+local function key(k, source)
+  local text = ts.text(k, source)
+  local value
+  if k:type() == "number_literal" then
+    value = magic.value(text)
+  elseif k:type() == "char_literal" then
+    value = char_value(text)
+  end
+  return value and tostring(value) or text
+end
+
 local function squeeze(text)
   return (text:gsub("%s+", ""))
 end
@@ -142,13 +197,20 @@ local function source_lines(source)
   return vim.split(source, "\n", { plain = true })
 end
 
--- The lines of a statement, reindented from `from` to `to`.
+-- The lines of a statement, reindented from `from` to `to`. Only the
+-- statement's own text is taken from its first and last lines, which may hold
+-- other code (`if (x == 1) { a(); b(); }`).
 local function reindent(node, lines, from, to)
-  local start_row, _, end_row = node:range()
+  local start_row, start_col, end_row, end_col = node:range()
   local result = {}
   for row = start_row, end_row do
     local line = lines[row + 1]
-    if vim.startswith(line, from) then
+    if row == end_row then
+      line = line:sub(1, end_col)
+    end
+    if row == start_row then
+      line = line:sub(start_col + 1)
+    elseif vim.startswith(line, from) then
       line = line:sub(#from + 1)
     else
       line = line:gsub("^%s+", "")
@@ -172,7 +234,7 @@ function M.plan(if_node, depth, source)
     return nil
   end
 
-  local x, seen = nil, {}
+  local x, seen, variables = nil, {}, nil
   for _, branch in ipairs(chain) do
     if branch.condition then
       local subject_text, ks = comparisons(branch.condition, source)
@@ -182,12 +244,17 @@ function M.plan(if_node, depth, source)
       x = subject_text
       branch.constants = ks
       for _, k in ipairs(ks) do
-        local text = ts.text(k, source)
-        local key = k:type() == "number_literal" and tostring(magic.value(text)) or text
-        if seen[key] then
+        local label = key(k, source)
+        if k:type() == "identifier" then
+          variables = variables or variable_names(if_node:tree():root(), source)
+          if variables[label] then
+            return nil
+          end
+        end
+        if seen[label] then
           return nil
         end
-        seen[key] = true
+        seen[label] = true
       end
     end
   end

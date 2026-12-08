@@ -14,6 +14,8 @@ h.check_fix("switch", "numbers", 2, TITLE, "C-C1")
 h.check_fix("switch", "or", 4, TITLE, "C-C1")
 -- C-F3: a line the switch indents past 79 columns is wrapped by the formatter.
 h.check_fix("switch", "long_line", 9, TITLE, "C-C1")
+-- Bodies sharing their line with the if: each statement once.
+h.check_fix("switch", "one_line", 4, TITLE, "C-C1")
 
 -- Refusals.
 local function chain(conditions, body)
@@ -42,6 +44,16 @@ titles, found = chain({ "x == 1", "get_next() == 2", "x == 3" })
 h.assert_equal({ titles, found }, { {}, {} }, "refused on a side effect in a condition")
 titles, found = chain({ "x == 1", "x == 1", "x == 3" })
 h.assert_equal({ titles, found }, { {}, {} }, "refused on duplicate constants")
+titles, found = chain({ "x == 'a'", "x == 97", "x == 3" })
+h.assert_equal({ titles, found }, { {}, {} }, "refused on 'a' and 97, the same label")
+titles, found = chain({ "x == '\\n'", "x == 0xA", "x == 3" })
+h.assert_equal({ titles, found }, { {}, {} }, "refused on '\\n' and 0xA, the same label")
+titles = chain({ "x == 'a'", "x == 98", "x == '\\0'" })
+h.assert_equal(titles, { TITLE }, "different characters and numbers are fine")
+local limit = h.buffer("/tmp/epitech_switch_const.c", { "static const int LIMIT = 4;", "", "int f(int x)", "{",
+  "    while (x > 0) {", "        if (x == 1) {", "            x--;", "        } else if (x == LIMIT) {", "            x--;",
+  "        } else if (x == 3) {", "            x--;", "        }", "    }", "    return x;", "}" })
+h.assert_equal(h.actions_for((h.code_actions(limit)), "C-C1"), {}, "refused on a const variable, not a case label")
 titles, found = chain({ "x == 1", "x == 2", "x == 3" }, "break;")
 h.assert_equal({ titles, found }, { {}, { "C-C1 no automatic switch: a break in a branch would act on the switch" } },
   "refused on an inner break, with a hint")

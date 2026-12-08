@@ -115,11 +115,75 @@ function endsFlow(last) {
   return Boolean(fn && fn.text === "exit");
 }
 
+const ESCAPES = { n: 10, t: 9, r: 13, a: 7, b: 8, f: 12, v: 11, "\\": 92, "'": 39, '"': 34, "?": 63 };
+
+// The value of a one-character literal ('a', '\n', '\0', '\x41'), or
+// undefined: 'a' and 97 are the same case label.
+function charValue(text) {
+  const match = /^'(.*)'$/s.exec(text);
+  if (!match) {
+    return undefined;
+  }
+  const inner = match[1];
+  if (inner.length === 1 && inner !== "\\" && inner.charCodeAt(0) < 128) {
+    return inner.charCodeAt(0);
+  } else if (/^\\[0-7]{1,3}$/.test(inner)) {
+    return parseInt(inner.slice(1), 8);
+  } else if (/^\\x[0-9a-fA-F]+$/.test(inner)) {
+    return parseInt(inner.slice(2), 16);
+  }
+  const escape = /^\\(.)$/s.exec(inner);
+  return escape && Object.hasOwn(ESCAPES, escape[1]) ? ESCAPES[escape[1]] : undefined;
+}
+
+// The names the file declares as variables (or parameters): an UPPER_SNAKE
+// one is a const variable, which C doesn't accept as a case label.
+function variableNames(root) {
+  const names = new Set();
+  const walk = (node) => {
+    for (const child of node.children) {
+      if (child.type === "declaration" || child.type === "parameter_declaration") {
+        for (const declarator of child.childrenForFieldName("declarator")) {
+          const name = ts.declaredName(declarator);
+          if (name) {
+            names.add(name.text);
+          }
+        }
+      }
+      if (child.namedChildCount > 0) {
+        walk(child);
+      }
+    }
+  };
+  walk(root);
+  return names;
+}
+
+// The key two equal case labels share.
+function key(k) {
+  let value;
+  if (k.type === "number_literal") {
+    value = magic.value(k.text);
+  } else if (k.type === "char_literal") {
+    value = charValue(k.text);
+  }
+  return value === undefined ? k.text : String(value);
+}
+
 function reindent(node, lines, from, to) {
   const result = [];
-  for (let row = node.startPosition.row; row <= node.endPosition.row; row++) {
+  const start = node.startPosition;
+  const end = node.endPosition;
+  for (let row = start.row; row <= end.row; row++) {
     let line = lines[row];
-    line = from !== undefined && line.startsWith(from) ? line.slice(from.length) : line.replace(/^\s+/, "");
+    if (row === end.row) {
+      line = line.slice(0, end.column);
+    }
+    if (row === start.row) {
+      line = line.slice(start.column);
+    } else {
+      line = from !== undefined && line.startsWith(from) ? line.slice(from.length) : line.replace(/^\s+/, "");
+    }
     result.push(line === "" ? "" : to + line);
   }
   return result;
@@ -137,6 +201,7 @@ function plan(ifNode, depth, lines, options = budget.DEFAULTS) {
     return undefined;
   }
   let x;
+  let variables;
   const seen = new Set();
   for (const branch of chain) {
     if (branch.condition) {
@@ -147,11 +212,17 @@ function plan(ifNode, depth, lines, options = budget.DEFAULTS) {
       x = found[0];
       branch.constants = found[1];
       for (const k of found[1]) {
-        const key = k.type === "number_literal" ? String(magic.value(k.text)) : k.text;
-        if (seen.has(key)) {
+        const label = key(k);
+        if (k.type === "identifier") {
+          variables = variables || variableNames(ifNode.tree.rootNode);
+          if (variables.has(label)) {
+            return undefined;
+          }
+        }
+        if (seen.has(label)) {
           return undefined;
         }
-        seen.add(key);
+        seen.add(label);
       }
     }
   }
