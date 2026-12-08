@@ -82,6 +82,9 @@ test("header sync updates a header like the plugin", { skip: !hasNvim && "needs 
       "/* epitech.nvim: prototypes (:EpitechSyncHeader) */", "/* src/f.c */", "int f(void);", "int gone(void);",
       "/* epitech.nvim: end of prototypes */", "", "#endif"],
     unguarded: ["int f(void);"],
+    // Two prototypes on one row: each replaced in place.
+    sameRow: ["#ifndef DEMO_H_", "    #define DEMO_H_", "",
+      "int parse_args(int ac, char const **av); int run(char const *path);", "", "#endif"],
   };
   const cases = [];
   for (const [name, lines] of Object.entries(headers)) {

@@ -155,6 +155,25 @@ h.assert_equal(vim.fn.readfile(loose .. "/include/loose.h"), guarded, "typo: pro
 h.assert_equal(#sync.collect(loose, { "./src/" }), 1, "./src/ is src")
 vim.fn.delete(loose, "rf")
 
+-- Two prototypes on one header row are each replaced where they are.
+local calc = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_buf_set_lines(calc, 0, -1, false, {
+  "#ifndef CALC_H", "#define CALC_H", "", "int add(int a, int b); int sub(int a, int b);", "", "#endif" })
+local calc_counts = sync.update(calc, { { file = "src/calc.c", prototypes = {
+  { name = "add", text = "int add(long a, int b);" },
+  { name = "sub", text = "int sub(long a, int b, int c);" } } } }, {})
+h.assert_equal(calc_counts.changed, 2, "both prototypes on the row changed")
+local calc_text = table.concat(vim.api.nvim_buf_get_lines(calc, 0, -1, false), " "):gsub("%s+", " ")
+assert(calc_text:find("int add(long a, int b); int sub(long a, int b, int c);", 1, true), calc_text)
+
+-- A BEGIN marker without its END is no block: the header is left as it is.
+local open_marker = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_buf_set_lines(open_marker, 0, -1, false, {
+  "#ifndef OPEN_H_", "    #define OPEN_H_", "", sync.BEGIN, "int f(void);", "", "#endif" })
+local _, open_owned = sync.update(open_marker, {}, {})
+h.assert_equal(vim.api.nvim_buf_get_lines(open_marker, 3, 4, false), { sync.BEGIN }, "unclosed marker kept")
+h.assert_equal(open_owned, {}, "unclosed marker owns nothing")
+
 require("epitech").setup()
 assert(vim.api.nvim_get_commands({ builtin = false }).EpitechSyncHeader, ":EpitechSyncHeader")
 cleanup()

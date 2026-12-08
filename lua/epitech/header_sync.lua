@@ -114,7 +114,8 @@ local function drop_markers(buf)
   local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
   local first, last = marker_rows(lines)
   local owned = {}
-  if not first then
+  -- A BEGIN without its END is not a block: nothing to remove.
+  if not first or not last then
     return owned
   end
   local src = table.concat(lines, "\n")
@@ -193,8 +194,15 @@ function M.update(buf, groups, owned)
   end, order)
   counts.added = #added
 
+  -- Last first, by row then column, so an earlier edit on the same row
+  -- doesn't move the columns of a later one.
   table.sort(edits, function(a, b)
-    return a.node:start() > b.node:start()
+    local ar, ac = a.node:start()
+    local br, bc = b.node:start()
+    if ar ~= br then
+      return ar > br
+    end
+    return ac > bc
   end)
   for _, edit in ipairs(edits) do
     local start_row, start_col, end_row, end_col = edit.node:range()

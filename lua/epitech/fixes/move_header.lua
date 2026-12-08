@@ -92,6 +92,15 @@ local function shares_line(node, lines)
   if end_col == 0 and end_row > start_row then
     return not (lines[start_row + 1] or ""):sub(1, start_col):match("^%s*$")
   end
+  -- A `;` right after the closing brace (struct point {...};) is part of
+  -- the item: it goes with the rows the fix moves.
+  local semi = node:next_sibling()
+  if semi and semi:type() == ";" then
+    local semi_row, semi_col, _, semi_end = semi:range()
+    if semi_row == end_row and semi_col == end_col then
+      end_col = semi_end
+    end
+  end
   return not (lines[start_row + 1] or ""):sub(1, start_col):match("^%s*$")
     or not (lines[end_row + 1] or ""):sub(end_col + 1):match("^%s*$")
 end

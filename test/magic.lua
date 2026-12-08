@@ -204,6 +204,16 @@ h.assert_equal(vim.api.nvim_buf_get_lines(fresh_main, 0, 3, false), { '#include 
 require("epitech.fixes.macro").insert_define(fresh, fresh .. "/include/fresh.h", "OFFSET", "-5")
 h.assert_equal(vim.fn.readfile(fresh .. "/include/fresh.h")[11], "    #define OFFSET (-5)", "negative values in parentheses")
 
+-- After a define that continues over backslash lines, the new one goes
+-- after its last line, not inside the body.
+local cont = fresh .. "/include/cont.h"
+vim.fn.writefile({ "#ifndef CONT_H_", "    #define CONT_H_", "", "    #define LONG_MACRO(x) \\", "        ((x) + 1)", "",
+  "#endif" }, cont)
+require("epitech.fixes.macro").insert_define(fresh, cont, "NEXT", "7")
+local cont_lines = vim.fn.readfile(cont)
+h.assert_equal(vim.trim(cont_lines[6]), "#define NEXT 7", "define after a continued define")
+h.assert_equal(vim.trim(cont_lines[5]), "((x) + 1)", "continued body kept whole")
+
 cleanup()
 cleanup_fresh()
 print("Epitech magic number tests passed")

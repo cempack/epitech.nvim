@@ -113,8 +113,13 @@ local function run_banana(root, files, on_done)
     local cmd = banana.command()
     vim.list_extend(cmd, project.include_flags(root, path))
     cmd[#cmd + 1] = path
-    local ok = pcall(vim.system, cmd, { cwd = root, text = true }, function(result)
+    local ok = pcall(vim.system, cmd, { cwd = root, text = true, timeout = 120000 }, function(result)
       vim.schedule(function()
+        -- 124 (or a signal) is the timeout: say so; what it reported before
+        -- it was stopped still shows.
+        if result.code == 124 or (result.signal or 0) ~= 0 then
+          util.notify(("Banana timed out on %s"):format(vim.fn.fnamemodify(path, ":.")), vim.log.levels.WARN)
+        end
         for _, d in ipairs(banana.parse(result.stderr, nil, root)) do
           local relative = util.relative(d.user_data.path, root)
           local key = table.concat({ relative or "", d.lnum, d.col, d.code }, ":")
@@ -327,7 +332,7 @@ function M.untrack(root, on_done)
     end
     local cmd = { "git", "rm", "--cached", "--quiet", "--" }
     vim.list_extend(cmd, files)
-    local result = util.system(cmd, { cwd = root, text = true }):wait()
+    local result = util.system(cmd, { cwd = root, text = true }):wait(30000)
     if result.code ~= 0 then
       util.notify("git rm failed: " .. (result.stderr or ""), vim.log.levels.ERROR)
       return on_done(false)

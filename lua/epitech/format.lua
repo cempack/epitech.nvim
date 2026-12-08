@@ -85,7 +85,7 @@ local function format_macros(buf)
     "clang-format",
     "--style=file:" .. style_path,
     "--assume-filename=epitech.c",
-  }, { stdin = table.concat(defines, "\n") .. "\n", text = true }):wait()
+  }, { stdin = table.concat(defines, "\n") .. "\n", text = true }):wait(30000)
   vim.fn.delete(style_path)
   if result.code ~= 0 then
     error("clang-format failed on macros: " .. (result.stderr or ""))
@@ -479,7 +479,7 @@ function M.format_buffer(buf)
     "clang-format",
     "--style=file:" .. style_file,
     "--assume-filename=epitech.c",
-  }, { stdin = table.concat(body, "\n") .. "\n", text = true }):wait()
+  }, { stdin = table.concat(body, "\n") .. "\n", text = true }):wait(30000)
   if result.code ~= 0 then
     error("clang-format failed: " .. (result.stderr or ""))
   end

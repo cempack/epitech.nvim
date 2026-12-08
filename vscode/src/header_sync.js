@@ -142,7 +142,9 @@ function update(lines, groups, owned = [], formatOptions = undefined) {
   counts.added = added.length;
 
   lines = lines.slice();
-  for (const edit of edits.sort((a, b) => b.startRow - a.startRow)) {
+  // Last first, by row then column, so an earlier edit on the same row
+  // doesn't move the columns of a later one.
+  for (const edit of edits.sort((a, b) => b.startRow - a.startRow || b.startColumn - a.startColumn)) {
     if (edit.remove) {
       lines.splice(edit.startRow, edit.endRow - edit.startRow + 1);
       // No double blank line where it was.

@@ -107,6 +107,11 @@ function M.insert_define(root, path, name, value)
     for i = (define or 0) + 1, (endif or #lines + 1) - 1 do
       if lines[i]:match("^%s*#%s*define%s") then
         at = i
+        -- The define may continue over backslash-newline lines: the new
+        -- one goes after its last line, not inside its body.
+        while lines[at]:match("\\%s*$") and at + 1 < (endif or #lines + 1) do
+          at = at + 1
+        end
       end
     end
     if at == 0 then

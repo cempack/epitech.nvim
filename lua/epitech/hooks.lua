@@ -18,7 +18,7 @@ end
 -- The repository's hooks directory (worktrees and core.hooksPath
 -- included), or nil outside git.
 function M.hooks_dir(root)
-  local result = util.system({ "git", "rev-parse", "--git-path", "hooks" }, { cwd = root, text = true }):wait()
+  local result = util.system({ "git", "rev-parse", "--git-path", "hooks" }, { cwd = root, text = true }):wait(30000)
   if result.code ~= 0 then
     return nil
   end
@@ -197,7 +197,7 @@ function M.lazygit_version()
   if vim.fn.executable("lazygit") == 0 then
     return nil
   end
-  local result = vim.system({ "lazygit", "--version" }, { text = true }):wait()
+  local result = vim.system({ "lazygit", "--version" }, { text = true }):wait(30000)
   local major, minor = (result.stdout or ""):match("version=(%d+)%.(%d+)")
   return major and { tonumber(major), tonumber(minor) } or nil
 end
@@ -231,7 +231,7 @@ function M.lazygit_config()
   end
   local dir
   if vim.fn.executable("lazygit") == 1 then
-    local result = util.system({ "lazygit", "--print-config-dir" }, { text = true }):wait()
+    local result = util.system({ "lazygit", "--print-config-dir" }, { text = true }):wait(30000)
     dir = result.code == 0 and vim.trim(result.stdout or "") or nil
   end
   if not dir or dir == "" then

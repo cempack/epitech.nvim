@@ -116,6 +116,11 @@ function insertDefine(lines, name, value) {
   for (let i = (define === undefined ? -1 : define) + 1; i < (endif === undefined ? result.length : endif); i++) {
     if (/^\s*#\s*define\s/.test(result[i])) {
       at = i;
+      // The define may continue over backslash-newline lines: the new one
+      // goes after its last line, not inside its body.
+      while (/\\\s*$/.test(result[at]) && at + 1 < (endif === undefined ? result.length : endif)) {
+        at++;
+      }
     }
   }
   if (at === -1) {

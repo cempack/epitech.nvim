@@ -74,7 +74,14 @@ function itemRows(node, lines) {
 // Whether a node shares its first or last row with other code.
 function sharesLine(node, lines) {
   const { row: startRow, column: startCol } = node.startPosition;
-  const { row: endRow, column: endCol } = node.endPosition;
+  const { row: endRow } = node.endPosition;
+  let endCol = node.endPosition.column;
+  // A `;` right after the closing brace (struct point {...};) is part of
+  // the item: it goes with the rows the fix moves.
+  const semi = node.nextSibling;
+  if (semi && semi.type === ";" && semi.startPosition.row === endRow && semi.startPosition.column === endCol) {
+    endCol = semi.endPosition.column;
+  }
   const before = !/^\s*$/.test((lines[startRow] || "").slice(0, startCol));
   if (endCol === 0 && endRow > startRow) {
     return before;

@@ -143,5 +143,11 @@ client:exec_cmd(actions[1].command, { bufnr = other })
 h.assert_equal(vim.api.nvim_buf_get_lines(other, 0, 2, false), { '#include "point.h"', "" }, "include added")
 assert(vim.list_contains(vim.fn.readfile(root .. "/include/point.h"), "    #define LIMIT 3"), "moved to the chosen header")
 
+-- A plain struct whose ; sits on its closing brace's line still gets the action.
+local plain = h.buffer(root .. "/src/plain.c", { "struct plain_s {", "    int z;", "};", "" })
+actions, client = h.code_actions(plain, h.rows(0))
+actions = h.actions_for(actions, "C-H1")
+h.assert_equal(#actions, 1, "plain struct with its ; gets the move action")
+
 cleanup()
 print("Epitech move to header tests passed")
