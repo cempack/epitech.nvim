@@ -5,6 +5,9 @@ The Epitech C Coding Style in VS Code, from the same repository as
 format, check, fix and scaffold a project the same way, and the tests
 compare them line for line. Unofficial.
 
+New here? The [quick guide](https://github.com/cempack/epitech.nvim/blob/main/docs/vscode.md)
+is one page.
+
 ```c
 static int parse_args(int ac, char **av)          13/20 lines · 2/4 args
 {

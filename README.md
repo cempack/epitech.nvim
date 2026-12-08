@@ -26,6 +26,8 @@ Coding Style v7.1. Using VS Code or Zed? The same repository has
 [an extension for each](#vs-code) that formats, measures and scaffolds
 exactly like the plugin.
 
+**Quick guides:** [Neovim](docs/neovim.md) · [VS Code](docs/vscode.md) · [Zed](docs/zed.md)
+
 ```c
 int parse_args(int ac, char **av, options_t *options)    16/20 lines · 3/4 args
 {
