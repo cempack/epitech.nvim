@@ -76,6 +76,11 @@
         "icon": "$(sync)"
       },
       {
+        "command": "epitech.moveToHeader",
+        "title": "Move to the Header (C-H1)",
+        "category": "Epitech"
+      },
+      {
         "command": "epitech.explainRule",
         "title": "Explain a Coding Style Rule",
         "category": "Epitech",
@@ -312,6 +317,10 @@
       "commandPalette": [
         {
           "command": "epitech.extractMacro",
+          "when": "false"
+        },
+        {
+          "command": "epitech.moveToHeader",
           "when": "false"
         }
       ],

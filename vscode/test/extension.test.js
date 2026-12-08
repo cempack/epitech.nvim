@@ -381,6 +381,23 @@ test("syncs the header's prototypes, asking for the directories once", async () 
   assert.match(fake.registry.messages.at(-1).text, /0 added · 0 changed · 0 removed/, "no question the second time");
 });
 
+test("moves a macro to its header from the light bulb", async () => {
+  const root = subProject("moved", {
+    "Makefile": "NAME = moved\nCPPFLAGS = -I./include\n",
+    "include/point.h": "#ifndef POINT_H_\n    #define POINT_H_\n\nint other(void);\n\n#endif\n",
+    "src/point.c": "#define ORIGIN 0\n\nint other(void)\n{\n    return ORIGIN;\n}\n",
+  });
+  const document = fake.readDocument(path.join(root, "src", "point.c"));
+  const actions = fake.registry.codeActions[0].provideCodeActions(document, new fake.vscode.Range(0, 0, 0, 0),
+    { diagnostics: [] });
+  const move = actions.find((action) => action.title === "Move to include/point.h (C-H1)");
+  assert.ok(move, actions.map((action) => action.title).join(" | "));
+  await fake.registry.commands[move.command.command](...move.command.arguments);
+  assert.strictEqual(fs.readFileSync(path.join(root, "src", "point.c"), "utf8"),
+    '#include "point.h"\n\nint other(void)\n{\n    return ORIGIN;\n}\n');
+  assert.match(fs.readFileSync(path.join(root, "include", "point.h"), "utf8"), /    #define ORIGIN 0\n\nint other/);
+});
+
 test("without the C parser, every command is still there", async () => {
   const parser = require("../src/parser");
   const init = parser.init;

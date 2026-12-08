@@ -148,4 +148,77 @@ test("header sync collects prototypes and runs on a project", { skip: !hasNvim &
   assert.match(sync.run(root).error, /no include guard/);
 });
 
+const POINT_C = HEADER.concat([
+  "#include <stdlib.h>", "",
+  "#define ORIGIN 0", "",
+  "typedef struct point_s {", "    int x;", "    int y;", "} point_t;", "",
+  "int sum_point(point_t const *point);", "",
+  "static int helper(int x);", "",
+  "int sum_point(point_t const *point)", "{", "    return helper(point->x) + point->y + ORIGIN;", "}", "",
+  "/*", "** Doubles x", "*/", "static int helper(int x)", "{", "    return x * 2;", "}",
+]);
+
+test("moving to a header writes the same files as the plugin", { skip: !hasNvim && "needs nvim" }, async () => {
+  await parser.init();
+  const moveHeader = require("../src/fixes/move_header");
+  const fixes = require("../src/fixes");
+  const { apply } = require("../src/fixes/edits");
+  const base = tempProject({
+    "Makefile": ["NAME = demo", "CPPFLAGS = -I./include"],
+    "include/point.h": ["#ifndef POINT_H_", "    #define POINT_H_", "", "int other(void);", "", "#endif"],
+    "src/point.c": POINT_C,
+    "src/early.c": ["static int one(void)", "{", "    return 1;", "}", "", "static int one(void);", "", "int two(void)",
+      "{", "    return one() + 1;", "}"],
+    "src/table_use.c": ["static void one(void);", "", "static void (*const TABLE[])(void) = {&one};", "",
+      "static void one(void)", "{", "    return;", "}"],
+    "src/empty_target.c": ["#define LIMIT 3", "", "int empty(void)", "{", "    return LIMIT;", "}"],
+  });
+  fs.writeFileSync(path.join(base, "include/empty_target.h"), "");
+  // Each case: a file and the 0-based row of the item to move.
+  const cases = [["src/point.c", 9], ["src/point.c", 11], ["src/point.c", 16], ["src/empty_target.c", 0]];
+  for (const [file, row] of cases) {
+    const luaRoot = copyProject(base);
+    const jsRoot = copyProject(base);
+    lua(`require("epitech").setup()
+      vim.notify = function() end
+      local buf = vim.fn.bufadd(${JSON.stringify(path.join(luaRoot, file))})
+      vim.fn.bufload(buf)
+      local m = require("epitech.fixes.move_header")
+      m.move(buf, ${row}, m.target(${JSON.stringify(luaRoot)}, vim.api.nvim_buf_get_name(buf)))
+      vim.api.nvim_buf_call(buf, function() vim.cmd("silent write!") end)
+      return true`);
+    const full = path.join(jsRoot, file);
+    const target = moveHeader.target(jsRoot, full);
+    const result = moveHeader.move(fs.readFileSync(full, "utf8").replace(/\n$/, ""), full, row, target,
+      fs.readFileSync(target, "utf8").replace(/\n$/, "").split("\n"));
+    fs.writeFileSync(full, result.source.join("\n") + "\n");
+    fs.writeFileSync(target, result.header.join("\n") + "\n");
+    assert.deepStrictEqual(snapshot(jsRoot), snapshot(luaRoot), `${file}:${row}`);
+  }
+  // The static prototypes' actions edit the file in place.
+  for (const [file, row] of [["src/point.c", 18], ["src/early.c", 5], ["src/table_use.c", 0]]) {
+    const full = path.join(base, file);
+    const expected = lua(`require("epitech").setup()
+      local buf = vim.fn.bufadd(${JSON.stringify(full)})
+      vim.fn.bufload(buf)
+      vim.bo[buf].filetype = "c"
+      local range = { start = { line = ${row}, character = 0 }, ["end"] = { line = ${row}, character = 0 } }
+      local result = {}
+      for _, action in ipairs(require("epitech.fixes.move_header").actions(buf, range)) do
+        if action.edit then
+          local scratch = vim.api.nvim_create_buf(false, true)
+          vim.api.nvim_buf_set_lines(scratch, 0, -1, false, vim.api.nvim_buf_get_lines(buf, 0, -1, false))
+          vim.lsp.util.apply_text_edits(action.edit.changes[vim.uri_from_bufnr(buf)], scratch, "utf-8")
+          result[#result + 1] = action.title .. "|" .. table.concat(vim.api.nvim_buf_get_lines(scratch, 0, -1, false), "\\n")
+        end
+      end
+      return result`);
+    const source = fs.readFileSync(full, "utf8").replace(/\n$/, "");
+    const actual = fixes.actions(source, { start: row, end: row }, { file: full, projectRoot: base, formatOptions })
+      .filter((action) => action.rule === "C-H1" && action.edits).map((action) => `${action.title}|${apply(source
+        + "\n", action.edits).replace(/\n$/, "")}`);
+    assert.deepStrictEqual(actual, expected, `${file}:${row}`);
+  }
+});
+
 module.exports = { tempProject, copyProject, snapshot, HEADER, formatOptions };

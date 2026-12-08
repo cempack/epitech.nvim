@@ -100,9 +100,35 @@ async function syncHeader() {
   vscode.window.showInformationMessage(result.summary);
 }
 
+// The C-H1 action: the item on row moves to the header (asked when it
+// isn't include/<file>.h or the remembered one).
+async function moveToHeader(uri, row) {
+  const moveHeader = require("./fixes/move_header");
+  const document = await vscode.workspace.openTextDocument(uri);
+  const file = document.fileName;
+  const root = project.root(file);
+  let target = moveHeader.target(root, file);
+  if (!target) {
+    const picked = await projectHeader(root, "Header to move it to");
+    if (!picked) {
+      return;
+    }
+    target = picked.file;
+  }
+  const headerLines = readOpen(target) || util.readLines(target);
+  const result = moveHeader.move(document.getText().replace(/\n$/, ""), file, row, target, headerLines);
+  if (!result) {
+    vscode.window.showWarningMessage("Nothing to move here anymore");
+    return;
+  }
+  await writeFiles({ [file]: result.source, [target]: result.header });
+  vscode.window.showInformationMessage(`Moved to ${util.relative(target, root) || target}`);
+}
+
 function register(context) {
   context.subscriptions.push(
     vscode.commands.registerCommand("epitech.syncHeader", syncHeader),
+    vscode.commands.registerCommand("epitech.moveToHeader", moveToHeader),
   );
 }
 

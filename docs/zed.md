@@ -57,7 +57,8 @@ The same tools work from any terminal: `epitech-zed new-project`, `epitech-zed c
 ## Quick fixes: `ctrl-.`
 
 On a line with a problem, `ctrl-.` offers the fix: add `void`, one statement
-per line, turn a number into a `#define`, make a pointer `const`… Anywhere in
+per line, turn a number into a `#define`, make a pointer `const`, move a
+typedef or macro to the header… Anywhere in
 a file it also offers the header, an include guard, adding the file to the
 Makefile, and silencing warnings for a file or project.
 

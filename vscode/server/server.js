@@ -205,7 +205,7 @@ function refreshHints(document) {
     const root = project.root(file);
     const bananaEntries = current.banana.map((found) => ({ line: found.range.start.line, code: found.code }));
     const list = hints.dedup(hints.collect(text, file, { root, staticUsed: current.staticUsed,
-      options: hintOptions() }), bananaEntries).concat(fixes.hints(text, { file }));
+      options: hintOptions() }), bananaEntries);
     const severity = hintSeverity();
     current.hints = list.map((hint) => diagnostic(range(hint.line, hint.column, hint.endLine, hint.endColumn),
       hint.message, severity, hint.code, "epitech"));
@@ -422,6 +422,11 @@ function fixActions(document, wanted, context) {
       continue;
     }
     if (action.command) {
+      if (COMMANDS[action.command.name]) {
+        result.push({ title: action.title, kind: action.kind === "refactor.extract" ? CodeActionKind.RefactorExtract
+          : kind, diagnostics, command: command(action.title, action.command.name, document.uri,
+          ...action.command.arguments) });
+      }
       continue;
     }
     const changes = { [document.uri]: action.edits.map(toEdit) };
@@ -874,8 +879,31 @@ async function syncHeader(uri) {
   connection.window.showInformationMessage(result.summary);
 }
 
+async function moveToHeader(uri, row) {
+  const moveHeader = src("fixes/move_header");
+  const document = documents.get(uri);
+  const file = fileOf(uri);
+  if (!document || !file) {
+    return;
+  }
+  const root = project.root(file);
+  const target = moveHeader.target(root, file) || await pickHeader(root, "Which header should it go to?");
+  if (!target) {
+    return;
+  }
+  const result = moveHeader.move(document.getText().replace(/\n$/, ""), file, row, target,
+    readOpen(target) || util.readLines(target));
+  if (!result) {
+    connection.window.showWarningMessage("Nothing to move here anymore");
+    return;
+  }
+  await writeFiles("Move to the header", { [file]: result.source, [target]: result.header });
+  connection.window.showInformationMessage(`Moved to ${util.relative(target, root) || target}`);
+}
+
 const COMMANDS = {
   "epitech.syncHeader": syncHeader,
+  "epitech.moveToHeader": moveToHeader,
   "epitech.extractMacro": extractMacro,
   "epitech.insertHeader": insertHeader,
   "epitech.newBootstrap": newBootstrap,

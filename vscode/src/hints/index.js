@@ -16,7 +16,8 @@ const DEFAULTS = {
 };
 
 // The hints of a source: ctx holds root (the project root), staticUsed (from
-// static.usedElsewhere, or undefined) and options.
+// static.usedElsewhere, or undefined), options, and fixes (false leaves out
+// the fix modules' hints).
 function collect(source, file, ctx = {}) {
   const options = ctx.options || DEFAULTS;
   return ts.withTree(source, (root) => {
@@ -28,6 +29,11 @@ function collect(source, file, ctx = {}) {
     }
     if (ctx.extra) {
       result.push(...ctx.extra(root, source, file, ctx));
+    }
+    // The fix modules' hints, as hints.collect does in the plugin (unless
+    // fixes: false).
+    if (ctx.fixes !== false) {
+      result.push(...require("../fixes").hintsOf(root, source, { file, projectRoot: ctx.root }));
     }
     return result;
   });

@@ -43,7 +43,7 @@ test("hints match the Neovim plugin's", { skip: !hasNvim && "needs nvim" }, asyn
   let total = 0;
   for (const file of inputs) {
     const source = fs.readFileSync(file, "utf8").replace(/\n$/, "");
-    const actual = hints.collect(source, file, { staticUsed: new Set() }).map(key).sort();
+    const actual = hints.collect(source, file, { staticUsed: new Set(), fixes: false }).map(key).sort();
     assert.deepStrictEqual(actual, expected[file] || [], path.relative(repo, file));
     total += actual.length;
   }

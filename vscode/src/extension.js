@@ -150,7 +150,7 @@ function createDiagnostics(context) {
       const root = project.root(document.fileName);
       list = hints.collect(source, document.fileName, { root, staticUsed: staticUsed.get(document.fileName),
         options: hintOptions() });
-      list = hints.dedup(list, bananaEntries(document)).concat(fixes.hints(source, { file: document.fileName }));
+      list = hints.dedup(list, bananaEntries(document));
     } catch (error) {
       log(`hints: ${error.message}`);
       return;

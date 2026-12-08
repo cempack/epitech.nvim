@@ -9,7 +9,7 @@ const ts = require("../ts");
 const { wrapped } = require("./edits");
 
 const MODULES = [require("./macro"), require("./static"), require("./const"), require("./void"), require("./decl"),
-  require("./one_stmt"), require("./switch")];
+  require("./one_stmt"), require("./switch"), require("./move_header")];
 
 // The actions for rows range.start..range.end of source. ctx: { file,
 // projectRoot, staticUsed, formatOptions }.
@@ -25,13 +25,19 @@ function actions(source, range, ctx = {}) {
   });
 }
 
-// The hints explaining refused fixes (kept even where Banana reports).
+// The hints of the fix modules: why a fix isn't offered (kept even where
+// Banana reports), and guesses like C-H1's, marked keep: false, which
+// hints.dedup drops where Banana reports the same code. ctx: { file,
+// projectRoot }.
 function hints(source, ctx = {}) {
-  const lines = source.split("\n");
-  return ts.withTree(source, (root) => {
-    const full = { ...ctx, root, source, lines };
-    return MODULES.filter((module) => module.hints).flatMap((module) => module.hints(full));
-  });
+  return ts.withTree(source, (root) => hintsOf(root, source, ctx));
 }
 
-module.exports = { MODULES, actions, hints };
+// The same on a tree already parsed.
+function hintsOf(root, source, ctx = {}) {
+  const full = { ...ctx, root, source, lines: source.split("\n") };
+  return MODULES.filter((module) => module.hints).flatMap((module) => module.hints(full))
+    .map((hint) => ({ ...hint, keep: hint.keep !== false }));
+}
+
+module.exports = { MODULES, actions, hints, hintsOf };

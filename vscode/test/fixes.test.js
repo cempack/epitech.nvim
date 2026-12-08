@@ -15,7 +15,7 @@ const data = require("../src/data");
 const { lua, hasNvim, repo } = require("./lua");
 
 const formatOptions = { styleFile: data.styleFile };
-const RULES = ["C-L5", "C-L1", "C-C1", "C-F6", "C-A4", "C-A1"];
+const RULES = ["C-L5", "C-L1", "C-C1", "C-F6", "C-A4", "C-A1", "C-H1"];
 
 function files(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -65,7 +65,7 @@ test("every action matches the Neovim plugin's", { skip: !hasNvim && "needs nvim
     for (let row = 0; row < rows; row++) {
       for (const action of fixes.actions(source, { start: row, end: row },
         { file, projectRoot: repo, staticUsed: new Set(), formatOptions })) {
-        if (RULES.includes(action.rule)) {
+        if (RULES.includes(action.rule) && action.edits) {
           actual.push(`${row}|${action.title}|${apply(source, action.edits)}`);
         }
       }
@@ -85,9 +85,7 @@ test("refused fixes explain themselves like the plugin's", { skip: !hasNvim && "
       local src = table.concat(vim.fn.readfile(file), "\\n")
       local list = {}
       for _, d in ipairs(fixes.hints(src, file, { tree = ts.parse_string(src) })) do
-        if d.code ~= "C-H1" then
-          list[#list + 1] = table.concat({ d.lnum, d.col, d.end_col, d.code, d.message }, "|")
-        end
+        list[#list + 1] = table.concat({ d.lnum, d.col, d.end_col, d.code, d.message }, "|")
       end
       table.sort(list)
       result[file] = list

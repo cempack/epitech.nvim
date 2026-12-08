@@ -19,7 +19,7 @@ Zed) and `vscode/test/` checks the JavaScript against the Lua.
 | Number → macro (C-G9) | ✓ asks the name | ✓ asks the name | ✓ suggested name |
 | `(void)` everywhere | ✓ project | ✓ file | ✓ file |
 | Sync header prototypes | ✓ `:EpitechSyncHeader` | ✓ command | ✓ source action, task |
-| Move to header (C-H1) | ✓ | missing | missing |
+| Move to header (C-H1) | ✓ | ✓ | ✓ (asks the header with buttons) |
 | Pass struct by pointer (C-F7) | ✓ | missing | missing |
 | Extract to a function | ✓ | missing | missing |
 | Move functions to another file | ✓ `:EpitechMoveTo` | missing | missing |

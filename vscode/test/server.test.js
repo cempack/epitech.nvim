@@ -249,6 +249,25 @@ test("syncs the header's prototypes from a source action", async () => {
   await waitFor(() => messages.some((message) => /include\/synced.h: 1 added/.test(message)), "summary");
 });
 
+test("moves a macro to its header from a code action", async () => {
+  const root = subProject("moved", {
+    "Makefile": "NAME = moved\nCPPFLAGS = -I./include\n",
+    "include/point.h": "#ifndef POINT_H_\n    #define POINT_H_\n\n#endif\n",
+    "src/point.c": "#define ORIGIN 0\n\nint get_origin(void)\n{\n    return ORIGIN;\n}\n",
+  });
+  const file = path.join(root, "src", "point.c");
+  open(file, fs.readFileSync(file, "utf8"));
+  const actions = await connection.sendRequest("textDocument/codeAction", { textDocument: { uri: uriOf(file) },
+    range: { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } }, context: { diagnostics: [] } });
+  const move = actions.find((action) => action.title === "Move to include/point.h (C-H1)");
+  assert.ok(move, actions.map((action) => action.title).join(" | "));
+  applied.length = 0;
+  await connection.sendRequest("workspace/executeCommand", move.command);
+  const changes = applied[0].changes;
+  assert.match(changes[uriOf(file)][0].newText, /^#include "point.h"\n/);
+  assert.match(fs.readFileSync(path.join(root, "include", "point.h"), "utf8"), /#define ORIGIN 0/);
+});
+
 test("Zed's copy of the snippets matches snippets/c.json", () => {
   const read = (file) => fs.readFileSync(path.join(__dirname, "..", "..", file), "utf8");
   assert.strictEqual(read("zed/snippets/c.json"), read("snippets/c.json"));
