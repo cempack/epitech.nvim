@@ -296,6 +296,12 @@ h.assert_equal(vim.fn.readfile(root .. "/Makefile"), { "SRC += src/a.c", "NAME =
 h.assert_equal(makefile.remove_source(root, "src/zz.c"), false, "nothing to remove")
 cleanup()
 
+root, cleanup = layout({ "SRC = src/a.c", "SRC += src/b.c", "OBJ = $(SRC:.c=.o)" })
+makefile.remove_source(root, "src/a.c")
+h.assert_equal(vim.fn.readfile(root .. "/Makefile"), { "SRC =", "SRC += src/b.c", "OBJ = $(SRC:.c=.o)" },
+  "a sole SRC = file keeps the assignment")
+cleanup()
+
 root, cleanup = layout({ "SRC := src/a.c src/b.c", "NAME = x" })
 makefile.add_source(root, "src/c.c")
 makefile.remove_source(root, "src/a.c")

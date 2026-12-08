@@ -110,9 +110,12 @@ function M.remove_source(root, path, variable)
             rows[#rows + 1] = (prefix .. table.concat(words, " ")):gsub("%s+$", "")
           end
         end
-        -- `SRC += path` alone goes away entirely.
+        -- `SRC += path` alone goes away entirely; a sole `SRC = path` stays as
+        -- `SRC =`, since it resets the variable (and may be its only one).
         local new = {}
-        if #entry.words > 1 then
+        if #entry.words == 1 and not lines[entry.first]:match("^" .. variable .. "%s*%+=") then
+          new = { rows[1] }
+        elseif #entry.words > 1 then
           for i, text in ipairs(rows) do
             new[#new + 1] = i < #rows and text .. " \\" or text
           end
