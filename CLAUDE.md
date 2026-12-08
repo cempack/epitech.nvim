@@ -1044,6 +1044,8 @@ Per feature: what it does, its commands and keys, its config keys, and its requi
 
 - **Header sync refuses without a file list** (bug hunt): `collect` turned a failed `git ls-files` (no repository) or a directory matching no `.c` file (`scr`, a missing folder) into an empty list, so every prototype the sync owned was removed (`0 added · 0 changed · 1 removed`). `header_sync.collect` now returns nil and a reason in both cases (`./src/` is read as `src`), and `run` tells the user and changes nothing. Tested in `test/header_sync.lua`. Commit `fix: don't remove synced prototypes when no source file is found`.
 
+- **`git ls-files -z`** (bug hunt): without `-z`, git quotes paths with non-ASCII or special characters (`"caf\303\251.c"`), so `project.files` returned names matching no file: header sync skipped `src/café.c` and removed its prototype, the check and Banana got nonexistent paths. Both `project.files` (Lua) and `files` (`vscode/src/project.js`) pass `-z` and split on NUL. Tested in `test/project.lua` and `vscode/test/modules.test.js`. Commit `fix: list files with git ls-files -z`.
+
 ## 14. Not in scope
 
 Considered and not picked: a habit tracker for broken rules, a guard for the other unsupported syntax (`__attribute__`, `\e`, `#if` in `.c` files), a fix that moves comments out of functions, a forbidden-functions checker, Valgrind results in quickfix, a Criterion test runner and a review by a local model. Don't build them unless Elliot asks.

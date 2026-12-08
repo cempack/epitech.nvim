@@ -151,6 +151,9 @@ test("project root, name and include directories", () => {
   assert.strictEqual(project.root(path.join(dir, "sudo/tools/gen/g.c")), path.join(dir, "sudo"));
   assert.strictEqual(project.root(path.join(dir, "notes/x.c")), dir);
   assert.strictEqual(project.name(path.join(dir, "bootstrap")), "boot");
+  write("bootstrap/src/café.c", "");
+  assert.deepStrictEqual(project.files(path.join(dir, "bootstrap"), ["src/*.c"], { untracked: true }),
+    ["src/a.c", "src/café.c"], "paths git quotes without -z");
   assert.deepStrictEqual(project.buildIncludeDirs(path.join(dir, "bootstrap")), [path.join(dir, "bootstrap/include")]);
   write("bootstrap/compile_commands.json", JSON.stringify([{ directory: path.join(dir, "bootstrap"), file: "src/a.c",
     command: "cc -I../include -DNAME=\\\"x\\\" -c -o a.o src/a.c" }]));

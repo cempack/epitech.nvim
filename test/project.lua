@@ -90,6 +90,13 @@ h.assert_equal(project.files(root, { "*.c" }, { untracked = true }), { "lib/my/m
 vim.system({ "git", "add", "src/new.c" }, { cwd = root }):wait()
 h.assert_equal(project.files(root, { "*.c" }), { "lib/my/my_putstr.c", "src/main.c", "src/new.c" },
   "the cache follows the index")
+-- Paths git would quote without -z (special or non-ASCII characters).
+vim.fn.writefile({}, root .. "/src/café.c")
+vim.fn.writefile({}, root .. "/src/sp ace.c")
+h.assert_equal(project.files(root, { "src/*.c" }, { untracked = true }),
+  { "src/café.c", "src/main.c", "src/new.c", "src/sp ace.c" }, "non-ASCII and spaced paths as they are")
+vim.fn.delete(root .. "/src/café.c")
+vim.fn.delete(root .. "/src/sp ace.c")
 
 -- name(): NAME, else a header's project line, else the directory name.
 h.assert_equal(project.name(root), "my_ls", "NAME from the Makefile, comment dropped")

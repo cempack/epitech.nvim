@@ -94,7 +94,9 @@ function M.files(root, pathspecs, opts)
   if key and files_cache[key] then
     return vim.deepcopy(files_cache[key])
   end
-  local cmd = { "git", "ls-files" }
+  -- -z: without it, git quotes paths with special or non-ASCII characters
+  -- ("caf\303\251.c"), which then match no file.
+  local cmd = { "git", "ls-files", "-z" }
   if opts and opts.untracked then
     vim.list_extend(cmd, { "--cached", "--others", "--exclude-standard" })
   end
@@ -104,7 +106,7 @@ function M.files(root, pathspecs, opts)
   if result.code ~= 0 then
     return nil
   end
-  local files = vim.split(result.stdout, "\n", { trimempty = true })
+  local files = vim.split(result.stdout, "\0", { plain = true, trimempty = true })
   table.sort(files)
   if key then
     files_cache[key] = vim.deepcopy(files)

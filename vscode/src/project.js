@@ -99,7 +99,9 @@ function files(dir, pathspecs, options = {}) {
   if (!isDir(dir)) {
     return undefined;
   }
-  const args = ["ls-files"];
+  // -z: without it, git quotes paths with special or non-ASCII characters
+  // ("caf\303\251.c"), which then match no file.
+  const args = ["ls-files", "-z"];
   if (options.untracked) {
     args.push("--cached", "--others", "--exclude-standard");
   }
@@ -108,7 +110,7 @@ function files(dir, pathspecs, options = {}) {
   if (result.status !== 0) {
     return undefined;
   }
-  return result.stdout.split("\n").filter(Boolean).sort();
+  return result.stdout.split("\0").filter(Boolean).sort();
 }
 
 // NAME from the Makefile, else an Epitech header's project line, else the
