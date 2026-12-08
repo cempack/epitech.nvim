@@ -44,7 +44,9 @@ function constArgument(call, arg, lookup) {
       }
     }
   }
-  if (CONST_PARAMS[name.text]) {
+  // Own keys only: a C function named valueOf or constructor isn't
+  // Object.prototype's.
+  if (Object.hasOwn(CONST_PARAMS, name.text)) {
     return CONST_PARAMS[name.text].includes(index);
   }
   return lookup(name.text, index) === true;
@@ -150,7 +152,8 @@ function copyable(param, typedefs) {
   } else if (PLAIN_TYPES.has(type.type)) {
     return true;
   }
-  return type.type === "type_identifier" && PLAIN_TYPEDEFS.has(typedefs()[type.text]);
+  const known = typedefs();
+  return type.type === "type_identifier" && Object.hasOwn(known, type.text) && PLAIN_TYPEDEFS.has(known[type.text]);
 }
 
 // `char *str` with const after the type, as the PDF writes it.
@@ -163,9 +166,11 @@ function makeLookup(root, ctx) {
   let signatures;
   return (name, index) => {
     if (!signatures) {
-      signatures = {};
+      signatures = new Map();
       const add = (fname, consts) => {
-        signatures[fname] = signatures[fname] || consts;
+        if (!signatures.get(fname)) {
+          signatures.set(fname, consts);
+        }
       };
       for (const proto of ts.prototypes(root)) {
         add(proto.name, ts.paramConsts(proto.declarator.childForFieldName("parameters")));
@@ -179,7 +184,8 @@ function makeLookup(root, ctx) {
         }
       }
     }
-    return signatures[name] && signatures[name][index - 1];
+    const consts = signatures.get(name);
+    return consts && consts[index - 1];
   };
 }
 
@@ -236,7 +242,8 @@ function measure(value) {
     return "size";
   } else if (value.type === "call_expression") {
     const fn = value.childForFieldName("function");
-    return fn && fn.type === "identifier" ? LENGTH_FUNCTIONS[fn.text] : undefined;
+    return fn && fn.type === "identifier" && Object.hasOwn(LENGTH_FUNCTIONS, fn.text) ? LENGTH_FUNCTIONS[fn.text]
+      : undefined;
   }
   return undefined;
 }

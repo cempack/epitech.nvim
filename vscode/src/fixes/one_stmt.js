@@ -134,11 +134,11 @@ function increments(statement, source, lines) {
     }
     names.push(argument.text);
   }
-  const counts = {};
+  const counts = new Map();
   const count = (node) => {
     for (const child of node.children) {
       if (child.type === "identifier") {
-        counts[child.text] = (counts[child.text] || 0) + 1;
+        counts.set(child.text, (counts.get(child.text) || 0) + 1);
       } else if (child.namedChildCount > 0) {
         count(child);
       }
@@ -146,7 +146,7 @@ function increments(statement, source, lines) {
   };
   count(statement);
   for (const name of names) {
-    if (counts[name] > 1) {
+    if (counts.get(name) > 1) {
       return { refused: `${name} is used twice on this line, so its behaviour is undefined` };
     }
   }

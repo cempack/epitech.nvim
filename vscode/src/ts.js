@@ -240,7 +240,7 @@ function typedefs(projectRoot, root) {
   const result = {};
   for (let [name, kind] of Object.entries(raw)) {
     for (let steps = 0; kind.startsWith("alias:") && steps < 10; steps++) {
-      kind = raw[kind.slice(6)] || "other";
+      kind = Object.hasOwn(raw, kind.slice(6)) ? raw[kind.slice(6)] : "other";
     }
     result[name] = kind.startsWith("alias:") ? "other" : kind;
   }
@@ -295,7 +295,7 @@ function projectFunctions(projectRoot) {
   const result = {};
   for (const file of projectFiles(projectRoot, ["*.c"])) {
     for (const fn of (fileFacts(file) || { functions: [] }).functions) {
-      const known = result[fn.name];
+      const known = Object.hasOwn(result, fn.name) ? result[fn.name] : undefined;
       if (!known || (known.isStatic && !fn.isStatic)) {
         result[fn.name] = { file: path.relative(projectRoot, file), isStatic: fn.isStatic, row: fn.row };
       }
