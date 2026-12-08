@@ -52,6 +52,12 @@ h.assert_equal({ parsed.errors, parsed.warnings }, { 4, 2 }, "counts")
 -- With nothing else to show, make's own failure line points at the Makefile.
 h.assert_equal(short(make.parse({ "make: *** [Makefile:12: demo] Error 1" }, "/project").items),
   { "E Makefile:12:0 make: building demo failed" }, "make's failure alone")
+-- A sub-make's failure points at its own Makefile.
+local nested = make.parse({ "make[1]: Entering directory '/project/lib/my'",
+  "make[1]: *** [Makefile:6: libmy.a] Error 1", "make[1]: Leaving directory '/project/lib/my'",
+  "make: *** [Makefile:10: all] Error 2" }, "/project").items
+h.assert_equal({ nested[1].filename, nested[2].filename }, { "/project/lib/my/Makefile", "/project/Makefile" },
+  "a sub-make's Makefile")
 
 -- A real build: an error in lib/my, built through make -C, and a warning.
 local root, cleanup = h.temp_project({

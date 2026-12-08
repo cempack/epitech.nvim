@@ -71,17 +71,19 @@ function M.parse(lines, root)
         elseif missing then
           add({ type = "E", text = "make: " .. missing })
         elseif failed then
-          make_errors[#make_errors + 1] = failed
+          -- The Makefile it names is in the directory make[N] entered.
+          make_errors[#make_errors + 1] = { text = failed, dir = dir }
         end
       end
     end
   end
   -- "[Makefile:6: demo] Error 1" only says something when nothing else did.
   if errors == 0 then
-    for _, failed in ipairs(make_errors) do
+    for _, entry in ipairs(make_errors) do
+      local failed = entry.text
       local file, lnum, target = failed:match("^(.-):(%d+): (.*)$")
       add({
-        filename = file and absolute(root, file) or nil,
+        filename = file and absolute(entry.dir, file) or nil,
         lnum = tonumber(lnum) or 0,
         type = "E",
         text = "make: " .. (target and ("building " .. target .. " failed") or failed),
