@@ -4,6 +4,8 @@
 // afterwards.
 "use strict";
 
+const { tempDir } = require("./tmp");
+
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -16,11 +18,11 @@ const { lua, hasNvim } = require("./lua");
 
 const formatOptions = { styleFile: data.styleFile };
 const HAS_CLANG_FORMAT = spawnSync("sh", ["-c", "command -v clang-format"]).status === 0;
-process.env.EPITECH_STATE_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-state-")), "p.json");
+process.env.EPITECH_STATE_FILE = path.join(tempDir("epitech-state-"), "p.json");
 
 // A git project from { "path": [lines] }, real path.
 function tempProject(files) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-refactor-")));
+  const root = tempDir("epitech-refactor-");
   for (const [file, lines] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), lines.join("\n") + "\n");
@@ -31,7 +33,7 @@ function tempProject(files) {
 }
 
 function copyProject(root) {
-  const copy = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-refactor-")));
+  const copy = tempDir("epitech-refactor-");
   fs.cpSync(root, copy, { recursive: true });
   return copy;
 }

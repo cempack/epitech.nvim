@@ -2,6 +2,8 @@
 // answers as a user would type them.
 "use strict";
 
+const tmp = require("./tmp");
+
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -11,7 +13,7 @@ const { spawnSync } = require("child_process");
 
 const CLI = path.join(__dirname, "..", "server", "cli.js");
 
-const STATE = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-cli-state-"));
+const STATE = tmp.tempDir("epitech-cli-state-");
 
 function run(cwd, args, input = "") {
   const result = spawnSync(process.execPath, [CLI, ...args], { cwd, input, encoding: "utf8",
@@ -20,7 +22,7 @@ function run(cwd, args, input = "") {
 }
 
 function tempDir(name) {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-cli-")), name);
+  const dir = path.join(tmp.tempDir("epitech-cli-"), name);
   fs.mkdirSync(dir);
   return dir;
 }

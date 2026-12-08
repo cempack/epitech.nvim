@@ -1,5 +1,7 @@
 "use strict";
 
+const { tempDir } = require("./tmp");
+
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -40,7 +42,7 @@ test("bootstraps match the Neovim plugin's", { skip: !hasNvim && "needs nvim" },
 });
 
 test("createBootstrap keeps what's there and refuses a set-up bootstrap", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-"));
+  const dir = tempDir("epitech-");
   fs.mkdirSync(path.join(dir, "bootstrap"));
   fs.writeFileSync(path.join(dir, "bootstrap", "notes.txt"), "mine\n");
   assert.deepStrictEqual(scaffold.createBootstrap(dir), ["bootstrap/.gitignore", "bootstrap/Makefile",
@@ -71,12 +73,12 @@ test("addSource follows the Makefile's layout", () => {
 
 test("create refuses an existing Makefile", async () => {
   await parser.init();
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-"));
+  const dir = tempDir("epitech-");
   assert.ok(scaffold.create(dir, "demo", []).includes("src/main.c"));
   assert.strictEqual(scaffold.create(dir, "demo", []), undefined);
   fs.rmSync(dir, { recursive: true });
   // Without a Makefile, files already there are kept.
-  const kept = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-"));
+  const kept = tempDir("epitech-");
   fs.writeFileSync(path.join(kept, ".gitignore"), "mine\n");
   const written = scaffold.create(kept, "demo", []);
   assert.ok(!written.includes(".gitignore") && written.includes("Makefile"));

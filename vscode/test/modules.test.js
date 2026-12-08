@@ -1,5 +1,7 @@
 "use strict";
 
+const { tempDir } = require("./tmp");
+
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -42,7 +44,7 @@ test("Banana's output is parsed like the plugin does", () => {
 });
 
 test("Banana runs through epiclang with the project's flags", async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-"));
+  const dir = tempDir("epitech-");
   fs.mkdirSync(path.join(dir, "include"));
   fs.writeFileSync(path.join(dir, "Makefile"), "NAME = x\n");
   fs.writeFileSync(path.join(dir, "main.c"), "int main(void)\n{\n}\n");
@@ -137,7 +139,7 @@ test("headers and guards match the plugin's", { skip: !hasNvim && "needs nvim" }
 });
 
 test("project root, name and include directories", () => {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-")));
+  const dir = tempDir("epitech-");
   const write = (file, text) => {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), text);
@@ -181,7 +183,7 @@ test("update: versions and releases", () => {
     vsix("vscode-v0.1.12"), { ...vsix("vscode-v0.2.0"), draft: true }, { tag_name: "vscode-v0.3.0", assets: [] }])
     .version, "0.1.12");
   assert.strictEqual(update.pickRelease([]), undefined);
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "epitech-home-"));
+  const home = tempDir("epitech-home-");
   assert.strictEqual(update.managedByDump(home), false);
   fs.mkdirSync(path.join(home, ".local", "bin"), { recursive: true });
   fs.writeFileSync(path.join(home, ".local", "bin", "epitech-upgrade"), "");
@@ -192,7 +194,7 @@ test("update: versions and releases", () => {
 test("the project check skips tracked files deleted from disk", async () => {
   await parser.init();
   const check = require("../src/check");
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-")));
+  const dir = tempDir("epitech-");
   fs.mkdirSync(path.join(dir, "src"));
   fs.writeFileSync(path.join(dir, "src/a.c"), "int main(void)\n{\n    return 0;\n}\n");
   fs.writeFileSync(path.join(dir, "src/gone.c"), "int gone(void)\n{\n    return 0;\n}\n");

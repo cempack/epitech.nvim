@@ -3,6 +3,8 @@
 // them.
 "use strict";
 
+const { tempDir } = require("./tmp");
+
 const test = require("node:test");
 const assert = require("node:assert");
 const Module = require("module");
@@ -31,7 +33,7 @@ async function until(condition, label) {
   assert.ok(condition(), label);
 }
 
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-ext-")));
+const dir = tempDir("epitech-ext-");
 process.env.EPITECH_STATE_FILE = path.join(dir, "state", "projects.json");
 const context = { subscriptions: [], globalState: fake.memento };
 const git = (...args) => spawnSync("git", args, { cwd: dir });
@@ -199,7 +201,7 @@ test("an #include goes right after a header, or after its blank line", () => {
 });
 
 test("untrack stops when git rm --cached fails", async () => {
-  const repoDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-untrack-")));
+  const repoDir = tempDir("epitech-untrack-");
   const run = (...args) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repoDir });
   fs.writeFileSync(path.join(repoDir, "main.o"), "a");
   run("init", "-q");
@@ -331,8 +333,12 @@ test("the extension updates itself from the latest release", async () => {
   const update = require("../src/update");
   const executed = [];
   const execute = fake.vscode.commands.executeCommand;
+  const installed = [];
   fake.vscode.commands.executeCommand = async (...args) => {
     executed.push(args);
+    if (args[0] === "workbench.extensions.installExtension") {
+      installed.push(fs.readFileSync(args[1].fsPath, "utf8"));
+    }
   };
   update.setFetch(async (url) => (url === update.RELEASES
     ? { ok: true, json: async () => [{ tag_name: "vscode-v9.9.9",
@@ -342,7 +348,8 @@ test("the extension updates itself from the latest release", async () => {
   await extension.checkForUpdates(updateContext, false);
   const install = executed.find((args) => args[0] === "workbench.extensions.installExtension");
   assert.ok(install, "installed");
-  assert.strictEqual(fs.readFileSync(install[1].fsPath, "utf8"), "vsix");
+  assert.deepStrictEqual(installed, ["vsix"]);
+  assert.strictEqual(fs.existsSync(install[1].fsPath), false, "the download is removed afterwards");
   assert.ok(executed.some((args) => args[0] === "workbench.action.reloadWindow"), "offered a reload");
   // Up to date: nothing installed, and it says so.
   executed.length = 0;

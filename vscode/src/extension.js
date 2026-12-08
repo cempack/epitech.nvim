@@ -1247,12 +1247,17 @@ async function checkForUpdates(context, silent) {
   if (choice === "Update now") {
     await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification,
       title: `Installing the Epitech extension ${release.version}` }, async () => {
+      let file;
       try {
-        const file = await update.download(release.url);
+        file = await update.download(release.url);
         await vscode.commands.executeCommand("workbench.extensions.installExtension", vscode.Uri.file(file));
       } catch (error) {
         vscode.window.showErrorMessage(`The update failed: ${error.message}. Get it from ${update.PAGE}`);
         return;
+      } finally {
+        if (file) {
+          fs.rmSync(path.dirname(file), { recursive: true, force: true });
+        }
       }
       const reload = await vscode.window.showInformationMessage(
         `Epitech extension ${release.version} installed: reload the window to use it.`, "Reload");

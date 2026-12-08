@@ -2,6 +2,8 @@
 // diagnostics, formatting, inlay hints, hover, code actions and commands.
 "use strict";
 
+const { tempDir } = require("./tmp");
+
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -11,7 +13,7 @@ const { spawn, spawnSync } = require("child_process");
 const rpc = require("vscode-jsonrpc/node");
 
 const has = (cmd) => spawnSync("sh", ["-c", `command -v ${cmd}`]).status === 0;
-const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-lsp-")));
+const dir = tempDir("epitech-lsp-");
 const uriOf = (file) => "file://" + file;
 
 let child;

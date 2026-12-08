@@ -2,6 +2,8 @@
 // file of the repository.
 "use strict";
 
+const { tempDir } = require("./tmp");
+
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("fs");
@@ -103,7 +105,7 @@ test("Makefile checks on non-ASCII text match the plugin's", { skip: !hasNvim &&
 
 test("the static hint asks git which functions other files use", async () => {
   await parser.init();
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "epitech-")));
+  const dir = tempDir("epitech-");
   fs.writeFileSync(path.join(dir, "a.c"), "int helper(void)\n{\n    return 1;\n}\n\nint run(void)\n{\n    return helper();\n}\n");
   fs.writeFileSync(path.join(dir, "b.c"), "int run(void);\n\nint main(void)\n{\n    return run();\n}\n");
   spawnSync("git", ["init", "-q"], { cwd: dir });
