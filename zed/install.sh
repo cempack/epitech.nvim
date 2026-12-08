@@ -183,6 +183,103 @@ PY
     esac
 }
 
+# alt-e shortcuts for the Epitech tasks (Zed's command palette can't list
+# them), in one Workspace block of keymap.json. Our alt-e bindings are
+# replaced, everything else the user has is kept. The updater only refreshes
+# them when they're already there.
+configure_keys() {
+    command -v python3 >/dev/null || return
+    mkdir -p "$config"
+    local keymap="$config/keymap.json" status=0
+    if [ -n "${EPITECH_ZED_UPDATE:-}" ]; then
+        grep -q '"epitech: ' "$keymap" 2>/dev/null || return 0
+    elif [ -z "${REWRITE:-}" ] && ! ask "Add alt-e shortcuts for the Epitech tasks (alt-e p new project, alt-e c check…)?" y; then
+        return
+    fi
+    KEYMAP="$keymap" python3 - <<'PY' || status=$?
+import json, os, re, sys
+
+path = os.environ["KEYMAP"]
+keys = {
+    "alt-e p": "new project", "alt-e b": "new bootstrap", "alt-e n": "new file", "alt-e h": "add header and guard",
+    "alt-e l": "add libmy functions", "alt-e s": "sync header prototypes", "alt-e c": "check project",
+    "alt-e m": "make", "alt-e r": "make re", "alt-e t": "make tests_run",
+}
+ours = {key: ["task::Spawn", {"task_name": f"epitech: {name}"}] for key, name in keys.items()}
+ours["alt-e e"] = "task::Spawn"
+try:
+    text = open(path, encoding="utf-8").read()
+except FileNotFoundError:
+    text = "[]"
+
+def strip(text):
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1]); i = j + 1
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+        elif text.startswith("/*", i):
+            i = text.find("*/", i + 2); i = n if i < 0 else i + 2
+        else:
+            out.append(c); i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+plain = strip(text)
+try:
+    current = json.loads(plain.strip() or "[]")
+except json.JSONDecodeError:
+    sys.exit(3)
+if not isinstance(current, list):
+    sys.exit(3)
+spawn = lambda value: value == "task::Spawn" or (isinstance(value, list) and value[:1] == ["task::Spawn"])
+merged, taken = [], set()
+for block in current:
+    if not isinstance(block, dict) or not isinstance(block.get("bindings"), dict):
+        merged.append(block)
+        continue
+    bindings = {}
+    for key, value in block["bindings"].items():
+        if key in ours and spawn(value):
+            continue
+        if key in ours:
+            taken.add(key)
+        bindings[key] = value
+    if bindings or not block["bindings"]:
+        merged.append({**block, "bindings": bindings})
+merged.append({"context": "Workspace", "bindings": {k: v for k, v in ours.items() if k not in taken}})
+if merged == current:
+    sys.exit(0)
+if plain.strip() != text.strip() and os.environ.get("REWRITE") != "1":
+    sys.exit(4)
+if os.path.exists(path):
+    os.replace(path, path + ".bak")
+with open(path, "w", encoding="utf-8") as out:
+    json.dump(merged, out, indent=2, ensure_ascii=False)
+    out.write("\n")
+if taken:
+    print(f"  ! kept your own {', '.join(sorted(taken))}: no Epitech task there", file=sys.stderr)
+sys.exit(5)
+PY
+    case "$status" in
+        0 | 5) ok "alt-e shortcuts for the Epitech tasks (alt-e e lists them all)" ;;
+        4)
+            if [ -z "${EPITECH_ZED_UPDATE:-}" ] \
+                && ask "Zed's keymap.json has comments, which rewriting it drops (a .bak is kept). Rewrite?" n; then
+                REWRITE=1 configure_keys
+            else
+                warn "keymap.json left alone: no alt-e shortcuts"
+            fi
+            ;;
+        *) warn "${config/#$HOME/~}/keymap.json doesn't parse: no alt-e shortcuts" ;;
+    esac
+}
+
 # A daily systemd timer runs epitech-zed update --quiet: Zed doesn't update
 # extensions installed outside its registry.
 install_timer() {
@@ -368,6 +465,7 @@ main() {
     install_tools
     configure
     configure_tasks
+    configure_keys
     [ -z "${EPITECH_ZED_UPDATE:-}" ] || return 0
     install_timer
     check_clang_format

@@ -37,20 +37,24 @@ Banana's errors and clang-format 21+ for formatting; the
 Zed extensions can't add commands, so the tools are Zed tasks. The
 installer makes `epitech` in the command palette an alias of `task: spawn`:
 `ctrl-shift-p`, type `epitech`, Enter, and the task list opens with the
-`epitech: …` tasks (`alt-shift-t` opens it too). Each task runs in Zed's terminal and asks
-what it needs:
+`epitech: …` tasks (`alt-shift-t` opens it too), or use their `alt-e`
+shortcuts. Each task runs in Zed's terminal and asks what it needs:
 
-| Task | Does |
-|---|---|
-| **epitech: new project** | a project that passes Banana: Makefile, header, `main.c`, error file, libmy, a Criterion test; asks the name and the libraries (CSFML, ncurses, math) |
-| **epitech: new bootstrap** | the subject's `bootstrap/`, from anywhere in the project |
-| **epitech: new file** | a `.c`/`.h` with its Epitech header (and guard), added to the Makefile |
-| **epitech: add header and guard** | on the file you're in |
-| **epitech: add libmy functions** | pick from your Pool libmy; what they call comes along, into `lib/my` and `my.h` |
-| **epitech: sync header prototypes** | the project header's prototypes from your `.c` files: `1 added · 1 changed · 0 removed` (also a source action in `ctrl-.`) |
-| **epitech: check project** | Banana and every rule on all tracked files, before you push |
-| **epitech: make**, **make re**, **make debug**, **make tests_run**, **make fclean** | at the project's root, even from a subfolder or `bootstrap/` |
-| **epitech: update the extension** | right now instead of waiting for the daily update |
+| Task | Keys | Does |
+|---|---|---|
+| **epitech: new project** | `alt-e p` | a project that passes Banana: Makefile, header, `main.c`, error file, libmy, a Criterion test; asks the name and the libraries (CSFML, ncurses, math) |
+| **epitech: new bootstrap** | `alt-e b` | the subject's `bootstrap/`, from anywhere in the project |
+| **epitech: new file** | `alt-e n` | a `.c`/`.h` with its Epitech header (and guard), added to the Makefile |
+| **epitech: add header and guard** | `alt-e h` | on the file you're in |
+| **epitech: add libmy functions** | `alt-e l` | pick from your Pool libmy; what they call comes along, into `lib/my` and `my.h` |
+| **epitech: sync header prototypes** | `alt-e s` | the project header's prototypes from your `.c` files: `1 added · 1 changed · 0 removed` (also a source action in `ctrl-.`) |
+| **epitech: check project** | `alt-e c` | Banana and every rule on all tracked files, before you push |
+| **epitech: make**, **make re**, **make debug**, **make tests_run**, **make fclean** | `alt-e m`, `alt-e r` (re), `alt-e t` (tests_run) | at the project's root, even from a subfolder or `bootstrap/` |
+| **epitech: update the extension** | | | right now instead of waiting for the daily update |
+
+`alt-e e` opens the whole list. The installer offers these shortcuts (in
+`keymap.json`, replacing only its own `alt-e` keys); say no and the tasks are
+still in the task picker.
 
 The same tools work from any terminal: `epitech-zed new-project`, `epitech-zed check`…
 
