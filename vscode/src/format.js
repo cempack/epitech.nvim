@@ -155,7 +155,9 @@ function indentContinuations(lines, comments) {
         result = " ".repeat(fresh) + line.slice(indent);
       }
     }
-    previous = result;
+    // The line as it was, like format.lua: an aligned line is recognized
+    // against the original layout.
+    previous = line;
     previousNew = fresh;
     previousAligned = aligned;
     return result;
