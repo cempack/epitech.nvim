@@ -235,10 +235,9 @@ function M.run(root, on_done)
       vim.schedule(function()
         local result = M.parse(vim.split(run.stdout or "", "\n", { trimempty = true }), root)
         local function done(coverage)
-          if coverage then
-            M.coverage = coverage.files
-            redraw_all()
-          end
+          -- Without a new report the old one would sit on lines that moved.
+          M.coverage = coverage and coverage.files or {}
+          redraw_all()
           local after = function()
             finish(root, result, coverage, on_done)
           end

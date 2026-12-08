@@ -96,6 +96,17 @@ if vim.fn.executable("gcovr") == 1 then
   h.assert_equal(signs(even), {}, ":EpitechCoverage off")
   vim.cmd("EpitechCoverage on")
   h.assert_equal(#signs(even), 4, ":EpitechCoverage on")
+  -- A run without a coverage report clears the old signs.
+  require("epitech.config").setup({ tests = { coverage = false } })
+  result = nil
+  tests.run(root, function(r)
+    result = r
+  end)
+  assert(vim.wait(30000, function()
+    return result ~= nil
+  end), "second run finished")
+  h.assert_equal(signs(even), {}, "stale coverage cleared")
+  require("epitech.config").setup()
 else
   print("Skipping the coverage signs: gcovr is missing")
   h.assert_equal(result.coverage, nil, "no coverage without gcovr")
