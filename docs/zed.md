@@ -14,8 +14,9 @@ The script installs the extension and sets Zed up for it: Epitech formatting
 for C, `.h` files treated as C, inlay hints on, `epitech` in the command
 palette. It keeps the settings you
 already have (and a `settings.json.bak`), adds the Epitech tasks to Zed's
-task picker and sets up the daily update. Then restart Zed. Works on Arch,
-Ubuntu and macOS (no updater timer there: run `epitech-zed update`).
+task picker and sets up the daily update. Then restart Zed. Works on Linux
+and macOS; the daily update needs a systemd user session (Arch, Ubuntu…), and
+elsewhere, macOS included, you run `epitech-zed update`.
 
 The first time you open a `.c` file, the extension downloads its language
 server (a few seconds), and updates it from then on. You need `epiclang` for

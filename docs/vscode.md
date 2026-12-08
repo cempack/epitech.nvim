@@ -59,6 +59,8 @@ The same five refactorings exist in Neovim and Zed ([parity](parity.md)):
 ## If something's off
 
 - **No Banana errors?** Install `epiclang` (`epitech doctor` tells you how).
-- **Not formatting?** Run **Epitech: Get Started**: its walkthrough sets
-  Epitech as the C formatter.
+- **Not formatting?** The formatter needs clang-format 21 or newer, and C
+  files must use Epitech as their formatter (the default: check that
+  `"[c]": { "editor.defaultFormatter": "cempack.epitech" }` isn't overridden
+  in your settings).
 - Settings: `Ctrl+,` and search "epitech".

@@ -40,7 +40,7 @@ Already have LazyVim? Copy the spec from the README's
 
 And a few commands: `:EpitechNew my_ls` (a whole project that passes Banana),
 `:EpitechLib my_strdup` (copy a libmy function in), `:EpitechHooks` (stop
-`git push` while a Major is left).
+`git push` while a Fatal or Major is left).
 
 ## Restructure
 
