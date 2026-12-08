@@ -90,6 +90,108 @@ local function collapse(text)
   return (text:gsub("%s*\n%s*", " "))
 end
 
+local function lines_of(source, start_row, end_row)
+  if type(source) == "number" then
+    return vim.api.nvim_buf_get_lines(source, start_row, end_row + 1, false)
+  end
+  return vim.list_slice(vim.split(source, "\n", { plain = true }), start_row + 1, end_row + 1)
+end
+
+-- Whether a declaration shares a line with other code (`{ int t = a; a = b;`):
+-- the edits replace whole lines.
+local function shares_line(node, source)
+  local start_row, start_col, end_row, end_col = node:range()
+  local first = lines_of(source, start_row, start_row)[1] or ""
+  local last = lines_of(source, end_row, end_row)[1] or ""
+  return not first:sub(1, start_col):match("^%s*$") or not last:sub(end_col + 1):match("^%s*$")
+end
+
+-- Whether the declaration's type defines a struct, union or enum body, which
+-- splitting or moving would define twice or elsewhere.
+local function defines_type(declaration)
+  local type = declaration:field("type")[1]
+  return type ~= nil and type:field("body")[1] ~= nil
+end
+
+-- The innermost scope a declaration belongs to.
+local function scope_of(node)
+  local parent = node:parent()
+  while parent and parent:type() ~= "compound_statement" do
+    parent = parent:parent()
+  end
+  return parent
+end
+
+local function before(a_row, a_col, b_row, b_col)
+  return a_row < b_row or (a_row == b_row and a_col < b_col)
+end
+
+local function declares(declaration, name, source)
+  for _, declarator in ipairs(declaration:field("declarator")) do
+    local declared = ts.declared_name(declarator)
+    if declared and ts.text(declared, source) == name then
+      return true
+    end
+  end
+  return false
+end
+
+-- Whether a use of name refers to a declaration closer than `except`: one
+-- earlier in an enclosing block, or a for loop's initializer.
+local function shielded(use, stop, name, except, source)
+  local row, col = use:range()
+  local parent = use:parent()
+  while parent do
+    if parent:type() == "for_statement" then
+      local init = parent:field("initializer")[1]
+      if init and init:type() == "declaration" and declares(init, name, source) then
+        return true
+      end
+    elseif parent:type() == "compound_statement" then
+      for child in parent:iter_children() do
+        local child_row, child_col = child:range()
+        if child:type() == "declaration" and child:id() ~= except:id() and before(child_row, child_col, row, col)
+          and declares(child, name, source) then
+          return true
+        end
+      end
+    end
+    if parent:id() == stop:id() then
+      break
+    end
+    parent = parent:parent()
+  end
+  return false
+end
+
+-- Whether moving declaration to the top of the function would change what
+-- some use of name refers to: a use before it or outside its block meant
+-- something else (a global, a function), unless a closer declaration covers
+-- it (another moved one is refused as declared twice).
+local function captures(declaration, name, body, source)
+  local scope = scope_of(declaration) or body
+  local start_row, start_col = declaration:range()
+  local found = false
+  local function walk(node)
+    for child in node:iter_children() do
+      if found then
+        return
+      end
+      if child:type() == "identifier" and ts.text(child, source) == name then
+        local row, col = child:range()
+        local inside = vim.treesitter.is_ancestor(scope, child) and not before(row, col, start_row, start_col)
+        if not inside and not shielded(child, body, name, declaration, source) then
+          found = true
+        end
+      elseif child:named_child_count() > 0 then
+        walk(child)
+      end
+    end
+  end
+  walk(body)
+  return found
+end
+
 -- Why a moved declaration can't be moved, or nil when it can.
 local function refusal(declaration, decl, source)
   if has_child(declaration, "storage_class_specifier", source, "extern") then
@@ -166,6 +268,11 @@ function M.plan(fn, source)
   end
   local plan = { leading = {}, moved = {} }
   for _, declaration in ipairs(leading) do
+    if shares_line(declaration, source) then
+      return { refused = { node = declaration, reason = "it shares its line with other code" } }
+    elseif #declaration:field("declarator") > 1 and defines_type(declaration) then
+      return { refused = { node = declaration, reason = "splitting it would define its type twice" } }
+    end
     local decl = parts(declaration, source)
     decl.node = declaration
     plan.leading[#plan.leading + 1] = decl
@@ -179,10 +286,17 @@ function M.plan(fn, source)
     local decl = parts(declaration, source)
     decl.node = declaration
     local reason = refusal(declaration, decl, source)
+    if not reason and shares_line(declaration, source) then
+      reason = "it shares its line with other code"
+    elseif not reason and defines_type(declaration) then
+      reason = "it defines a type, which has to stay in its block"
+    end
     for _, d in ipairs(decl.declarators) do
       local name = d.name and ts.text(d.name, source)
       if not reason and (not name or names[name]) then
         reason = ("`%s` is declared twice in this function"):format(name or d.text)
+      elseif not reason and captures(declaration, name, fn.body, source) then
+        reason = ("`%s` at the top would hide the `%s` used elsewhere in the function"):format(name, name)
       end
       if name then
         names[name] = true
@@ -201,13 +315,6 @@ function M.plan(fn, source)
   local _, indent_col = (first or fn.body):range()
   plan.indent = string.rep(" ", first and indent_col or 4)
   return plan
-end
-
-local function lines_of(source, start_row, end_row)
-  if type(source) == "number" then
-    return vim.api.nvim_buf_get_lines(source, start_row, end_row + 1, false)
-  end
-  return vim.list_slice(vim.split(source, "\n", { plain = true }), start_row + 1, end_row + 1)
 end
 
 -- The text edits that carry out a plan.

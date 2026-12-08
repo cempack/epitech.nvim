@@ -78,6 +78,92 @@ function parts(declaration) {
   };
 }
 
+// Whether a declaration shares a line with other code: the edits replace
+// whole lines.
+function sharesLine(node, lines) {
+  const start = node.startPosition;
+  const end = node.endPosition;
+  return !/^\s*$/.test((lines[start.row] || "").slice(0, start.column))
+    || !/^\s*$/.test((lines[end.row] || "").slice(end.column));
+}
+
+// Whether the declaration's type defines a struct, union or enum body.
+function definesType(declaration) {
+  const type = declaration.childForFieldName("type");
+  return Boolean(type && type.childForFieldName("body"));
+}
+
+function scopeOf(node) {
+  let parent = node.parent;
+  while (parent && parent.type !== "compound_statement") {
+    parent = parent.parent;
+  }
+  return parent;
+}
+
+function isAncestor(outer, node) {
+  for (let parent = node.parent; parent; parent = parent.parent) {
+    if (ts.same(parent, outer)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const before = (a, b) => a.row < b.row || (a.row === b.row && a.column < b.column);
+
+const declares = (declaration, name) => declaration.childrenForFieldName("declarator").some((declarator) => {
+  const declared = ts.declaredName(declarator);
+  return declared && declared.text === name;
+});
+
+// Whether a use of name refers to a declaration closer than `except`: one
+// earlier in an enclosing block, or a for loop's initializer.
+function shielded(use, stop, name, except) {
+  for (let parent = use.parent; parent; parent = parent.parent) {
+    if (parent.type === "for_statement") {
+      const init = parent.childForFieldName("initializer");
+      if (init && init.type === "declaration" && declares(init, name)) {
+        return true;
+      }
+    } else if (parent.type === "compound_statement") {
+      if (parent.children.some((child) => child.type === "declaration" && !ts.same(child, except)
+        && before(child.startPosition, use.startPosition) && declares(child, name))) {
+        return true;
+      }
+    }
+    if (ts.same(parent, stop)) {
+      break;
+    }
+  }
+  return false;
+}
+
+// Whether moving declaration to the top would change what some use of name
+// refers to (a global, a function), unless a closer declaration covers it.
+function captures(declaration, name, body) {
+  const scope = scopeOf(declaration) || body;
+  const start = declaration.startPosition;
+  let found = false;
+  const walk = (node) => {
+    for (const child of node.children) {
+      if (found) {
+        return;
+      }
+      if (child.type === "identifier" && child.text === name) {
+        const inside = isAncestor(scope, child) && !before(child.startPosition, start);
+        if (!inside && !shielded(child, body, name, declaration)) {
+          found = true;
+        }
+      } else if (child.namedChildCount > 0) {
+        walk(child);
+      }
+    }
+  };
+  walk(body);
+  return found;
+}
+
 function refusal(declaration, decl) {
   if (hasChild(declaration, "storage_class_specifier", "extern")) {
     return "an extern declaration has to stay where it is";
@@ -101,7 +187,7 @@ function refusal(declaration, decl) {
 
 // undefined when fn's declarations are fine; else { refused: { node,
 // reason } } or { leading, moved, indent }.
-function plan(fn) {
+function plan(fn, lines) {
   const leading = [];
   for (const child of fn.body.children) {
     if (child.type === "declaration") {
@@ -147,6 +233,11 @@ function plan(fn) {
   }
   const result = { leading: [], moved: [] };
   for (const declaration of leading) {
+    if (sharesLine(declaration, lines)) {
+      return { refused: { node: declaration, reason: "it shares its line with other code" } };
+    } else if (declaration.childrenForFieldName("declarator").length > 1 && definesType(declaration)) {
+      return { refused: { node: declaration, reason: "splitting it would define its type twice" } };
+    }
     const decl = parts(declaration);
     result.leading.push(decl);
     decl.declarators.forEach((d) => d.name && names.add(d.name.text));
@@ -154,10 +245,17 @@ function plan(fn) {
   for (const declaration of moved) {
     const decl = parts(declaration);
     let reason = refusal(declaration, decl);
+    if (!reason && sharesLine(declaration, lines)) {
+      reason = "it shares its line with other code";
+    } else if (!reason && definesType(declaration)) {
+      reason = "it defines a type, which has to stay in its block";
+    }
     for (const d of decl.declarators) {
       const name = d.name && d.name.text;
       if (!reason && (!name || names.has(name))) {
         reason = `\`${name || d.text}\` is declared twice in this function`;
+      } else if (!reason && captures(declaration, name, fn.body)) {
+        reason = `\`${name}\` at the top would hide the \`${name}\` used elsewhere in the function`;
       }
       if (name) {
         names.add(name);
@@ -232,7 +330,7 @@ const touches = (node, range) => node.startPosition.row <= range.end && node.end
 function actions(ctx) {
   const result = [];
   for (const fn of ts.functions(ctx.root)) {
-    const decided = plan(fn);
+    const decided = plan(fn, ctx.lines);
     if (decided && !decided.refused && anchors(decided).some((node) => touches(node, ctx.range))) {
       result.push({ title: TITLE, rule: "C-L5", edits: edits(fn, decided, ctx.lines) });
     }
@@ -243,7 +341,7 @@ function actions(ctx) {
 function hints(ctx) {
   const result = [];
   for (const fn of ts.functions(ctx.root)) {
-    const decided = plan(fn);
+    const decided = plan(fn, ctx.lines);
     if (decided && decided.refused) {
       const node = decided.refused.node;
       result.push({ line: node.startPosition.row, column: node.startPosition.column, endLine: node.endPosition.row,
