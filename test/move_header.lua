@@ -108,6 +108,28 @@ h.apply_action(actions[1], client)
 h.assert_equal(vim.api.nvim_buf_get_lines(early, 0, -1, false), { "static int one(void)", "{", "    return 1;", "}",
   "", "int two(void)", "{", "    return one() + 1;", "}" }, "prototype removed")
 
+-- A use in a file-scope declaration (a function pointer table) counts: the
+-- definition moves above it.
+local table_use = h.buffer(root .. "/src/table_use.c", { "static void one(void);", "",
+  "static void (*const TABLE[])(void) = {&one};", "", "static void one(void)", "{", "    return;", "}" })
+actions, client = h.code_actions(table_use, h.rows(0))
+actions = h.actions_for(actions, "C-H1")
+h.assert_equal(actions[1].title, "Move the definition above its first use (C-H1)", "table use found")
+h.apply_action(actions[1], client)
+h.assert_equal(vim.api.nvim_buf_get_lines(table_use, 0, -1, false), { "static void one(void)", "{", "    return;", "}",
+  "", "static void (*const TABLE[])(void) = {&one};" }, "definition above the table")
+
+-- An item sharing its line with other code: no action, and the hint says why.
+local shared_src = { "struct pair { int a; }; int count;", "", "int get_count(void)", "{", "    return count;", "}" }
+local shared = h.buffer(root .. "/src/shared.c", shared_src)
+h.assert_equal(h.actions_for((h.code_actions(shared, h.rows(0))), "C-H1"), {}, "no action on a shared line")
+h.assert_equal(vim.tbl_map(function(d)
+  return d.message
+end, vim.tbl_filter(function(d)
+  return d.code == "C-H1"
+end, require("epitech.hints").collect(table.concat(shared_src, "\n"), root .. "/src/shared.c", { root = root }))),
+  { "C-H1 belongs in a header (no automatic fix: it shares its line with other code)" }, "the hint says why")
+
 -- Without include/<name>.h nor a remembered header, the project header is asked for.
 local other = h.buffer(root .. "/src/other.c", { "#define LIMIT 3", "", "int other(void)", "{", "    return LIMIT;",
   "}" })

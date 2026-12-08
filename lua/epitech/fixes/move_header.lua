@@ -85,31 +85,38 @@ local function item_rows(node, lines)
   return start_row, end_row
 end
 
+-- Whether a node shares its first or last row with other code: the fix
+-- moves and removes whole rows.
+local function shares_line(node, lines)
+  local start_row, start_col, end_row, end_col = node:range()
+  if end_col == 0 and end_row > start_row then
+    return not (lines[start_row + 1] or ""):sub(1, start_col):match("^%s*$")
+  end
+  return not (lines[start_row + 1] or ""):sub(1, start_col):match("^%s*$")
+    or not (lines[end_row + 1] or ""):sub(end_col + 1):match("^%s*$")
+end
+
 -- For a static prototype: the definition and the first top-level item
--- using the function, or nil when there's no definition or use to move it
--- above.
-local function definition_and_first_use(tree, source, name)
+-- using the function (a function, or a declaration such as a function
+-- pointer table), or nil when there's no definition or use to move it above.
+local function definition_and_first_use(tree, source, name, prototype)
   local definition, first_use
-  for child in tree:iter_children() do
-    if child:type() == "function_definition" then
-      local fn = ts.describe(child, source)
-      if fn and fn.name == name then
-        definition = child
-      elseif not first_use then
-        local function uses(node)
-          for c in node:iter_children() do
-            if c:type() == "identifier" and ts.text(c, source) == name then
-              return true
-            elseif c:named_child_count() > 0 and uses(c) then
-              return true
-            end
-          end
-          return false
-        end
-        if uses(child) then
-          first_use = child
-        end
+  local function uses(node)
+    for c in node:iter_children() do
+      if c:type() == "identifier" and ts.text(c, source) == name then
+        return true
+      elseif c:named_child_count() > 0 and uses(c) then
+        return true
       end
+    end
+    return false
+  end
+  for child in tree:iter_children() do
+    local fn = child:type() == "function_definition" and ts.describe(child, source)
+    if fn and fn.name == name then
+      definition = child
+    elseif not first_use and child:id() ~= prototype:id() and uses(child) then
+      first_use = child
     end
   end
   return definition, first_use
@@ -130,8 +137,9 @@ end
 -- (with its comment) above its first use when it comes after it.
 function M.static_edits(tree, buf, item)
   local lines = source_lines(buf)
-  local definition, first_use = definition_and_first_use(tree, buf, item.name)
-  if not definition then
+  local definition, first_use = definition_and_first_use(tree, buf, item.name, item.node)
+  if not definition or shares_line(item.node, lines) or shares_line(definition, lines)
+    or (first_use and shares_line(first_use, lines)) then
     return nil
   end
   local edits = {}
@@ -201,10 +209,10 @@ function M.move(buf, row, path)
       item = candidate
     end
   end
-  if not item then
+  local lines = source_lines(buf)
+  if not item or shares_line(item.node, lines) then
     return util.notify("Nothing to move here anymore", vim.log.levels.WARN)
   end
-  local lines = source_lines(buf)
   local start_row, end_row = rows(item.node)
   -- Directives get their C-G3 indentation in the header; code keeps its own.
   local moved = vim.tbl_map(function(line)
@@ -229,8 +237,10 @@ function M.actions(buf, range)
   local title = target and "Move to " .. (util.relative(target, root) or target) .. " (C-H1)"
     or "Move to the project header… (C-H1)"
   local actions = {}
+  local lines = source_lines(buf)
   for _, item in ipairs(M.items(tree, buf)) do
-    if fixes.touches(item.node, range) then
+    -- Removing whole rows would take the rest of the line with it.
+    if fixes.touches(item.node, range) and not shares_line(item.node, lines) then
       if item.kind == "static_prototype" then
         local edits, static_title = M.static_edits(tree, buf, item)
         if edits then
@@ -254,10 +264,14 @@ function M.hints(src, path, ctx)
   local result = {}
   for _, item in ipairs(M.items(ctx.tree, src)) do
     local row, col, _, end_col = item.node:range()
+    local lines = vim.split(src, "\n", { plain = true })
     local message = item.kind == "static_prototype"
       and "C-H1 define this static function before its first use instead"
       or "C-H1 belongs in a header"
-    local first_line = vim.split(src, "\n", { plain = true })[row + 1] or ""
+    if shares_line(item.node, lines) then
+      message = message .. " (no automatic fix: it shares its line with other code)"
+    end
+    local first_line = lines[row + 1] or ""
     result[#result + 1] = {
       lnum = row,
       col = col,
