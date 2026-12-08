@@ -125,7 +125,7 @@ function M.run(src, path, ctx)
 
   for _, fn in ipairs(ts.collect_functions(ctx.tree, src)) do
     if not vim.list_contains(M.classics, fn.name) and not M.has_verb(fn.name, verbs) then
-      local name = fn.declarator:field("declarator")[1]
+      local name = fn.name_node
       local message = returns_value(fn, src) and ("C-F2 no verb → get_%s?"):format(fn.name)
         or ("C-F2 no verb in %s"):format(fn.name)
       result[#result + 1] = diagnostic(name, message, "C-F2")

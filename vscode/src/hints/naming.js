@@ -77,7 +77,7 @@ function run(root, source, file, ctx) {
   }
   for (const fn of ts.functions(root)) {
     if (!lists.classics.includes(fn.name) && !hasVerb(fn.name, verbs)) {
-      const name = ts.functionDeclarator(fn.node.childForFieldName("declarator")).childForFieldName("declarator");
+      const name = fn.nameNode;
       const message = returnsValue(fn) ? `C-F2 no verb → get_${fn.name}?` : `C-F2 no verb in ${fn.name}`;
       result.push(diagnostic(name, message, "C-F2"));
     }

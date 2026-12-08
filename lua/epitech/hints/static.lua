@@ -149,7 +149,7 @@ function M.run(src, path, ctx)
   end
   local result = {}
   for _, fn in ipairs(M.local_only(ctx.tree, src, used)) do
-    local name = fn.declarator:field("declarator")[1]
+    local name = fn.name_node
     local row, col, _, end_col = name:range()
     result[#result + 1] = {
       lnum = row,

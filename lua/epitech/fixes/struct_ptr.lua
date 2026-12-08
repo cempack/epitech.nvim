@@ -338,7 +338,7 @@ end
 -- Call sites from clangd's references: { [path] = { { row, col } } } in
 -- byte columns.
 local function clangd_sites(client, buf, fn, on_done)
-  local name = fn.declarator:field("declarator")[1]
+  local name = fn.name_node
   local row, col = name:range()
   local line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1]
   local params = {

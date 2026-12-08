@@ -48,7 +48,7 @@ function actions(ctx) {
   const result = [];
   let headers;
   for (const fn of staticHint.localOnly(ctx.root, ctx.staticUsed)) {
-    const declarator = ts.functionDeclarator(fn.node.childForFieldName("declarator"));
+    const declarator = fn.declarator;
     if (declarator.startPosition.row > ctx.range.end || declarator.endPosition.row < ctx.range.start) {
       continue;
     }

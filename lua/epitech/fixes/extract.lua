@@ -491,6 +491,10 @@ function M.plan(buf, first, last)
       prefix = prefix:gsub("%f[%w_]" .. word .. "%f[^%w_]", "")
     end
     return_type = vim.trim((prefix:gsub("%s+", " ")))
+    -- int (*get(void))(int): the return type wraps around the name.
+    if return_type:find("(", 1, true) then
+      return refuse("the function returns a function pointer, whose type can't be copied")
+    end
   end
   local locals = {}
   for name, entries in pairs(decls) do

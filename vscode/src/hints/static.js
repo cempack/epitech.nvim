@@ -89,8 +89,7 @@ function run(root, source, file, ctx) {
     return [];
   }
   return localOnly(root, used).map((fn) =>
-    diagnostic(ts.functionDeclarator(fn.node.childForFieldName("declarator")).childForFieldName("declarator"),
-      "C-A4 only used in this file", "C-A4"));
+    diagnostic(fn.nameNode, "C-A4 only used in this file", "C-A4"));
 }
 
 module.exports = { id, enabled, candidates, usedHere, localOnly, usedElsewhere, run };

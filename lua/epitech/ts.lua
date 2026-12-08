@@ -91,11 +91,27 @@ end
 
 -- Describes a function_definition node; nil for the shapes it doesn't handle
 -- (function-pointer declarators, for instance).
+-- The function_declarator holding a definition's own name and parameters,
+-- and that name: `int (*get(void))(int)` returns a function pointer, its
+-- outer (int) belongs to the pointer; `int (f)(void)` parenthesizes the name.
+local function own_declarator(node)
+  local declarator = M.function_declarator(node)
+  while declarator do
+    local inner = declarator:field("declarator")[1]
+    while inner and inner:type() == "parenthesized_declarator" do
+      inner = inner:field("declarator")[1] or inner:named_child(0)
+    end
+    if inner and inner:type() == "identifier" then
+      return declarator, inner
+    end
+    declarator = inner and M.function_declarator(inner)
+  end
+end
+
 function M.describe(node, source)
-  local declarator = M.function_declarator(node:field("declarator")[1])
-  local name = declarator and declarator:field("declarator")[1]
+  local declarator, name = own_declarator(node:field("declarator")[1])
   local body = node:field("body")[1]
-  if not name or name:type() ~= "identifier" or not body then
+  if not name or not body then
     return nil
   end
 
@@ -119,6 +135,7 @@ function M.describe(node, source)
     variadic = variadic,
     param_list = param_list,
     declarator = declarator,
+    name_node = name,
     signature_row = (name:range()),
     body = body,
     -- C-F4: Banana counts every line between the braces, blank, comment and

@@ -53,6 +53,16 @@ h.assert_equal(#ts.functions(buf), 7, "new function found after the edit")
 local src = table.concat(fixture, "\n")
 h.assert_equal(#ts.collect_functions(ts.parse_string(src), src), 6, "functions in a string")
 
+-- A function returning a function pointer, and a parenthesized name: their
+-- own name and parameters, not the pointer's.
+local pointers = table.concat({ "int (*pick(int key, int fallback))(int)", "{", "    return 0;", "}", "",
+  "int (wrapped)(void)", "{", "    return 0;", "}" }, "\n")
+h.assert_equal(vim.tbl_map(function(fn)
+  return { fn.name, #fn.params, ts.text(fn.name_node, pointers), fn.signature_row }
+end, ts.collect_functions(ts.parse_string(pointers), pointers)), {
+  { "pick", 2, "pick", 0 }, { "wrapped", 0, "wrapped", 5 },
+}, "function pointer return and parenthesized name")
+
 -- project_functions() covers tracked .c files.
 local root, cleanup = h.temp_project({
   ["src/a.c"] = { "static int helper(void)", "{", "    return 1;", "}", "", "int run(void)", "{",

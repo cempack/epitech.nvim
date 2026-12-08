@@ -36,11 +36,28 @@ function hasStorageClass(node, word) {
   return node.children.some((child) => child.type === "storage_class_specifier" && text(child) === word);
 }
 
+// The function_declarator holding a definition's own name and parameters,
+// and that name: `int (*get(void))(int)` returns a function pointer, its
+// outer (int) belongs to the pointer; `int (f)(void)` parenthesizes the name.
+function ownDeclarator(node) {
+  let declarator = functionDeclarator(node);
+  while (declarator) {
+    let inner = field(declarator, "declarator");
+    while (inner && inner.type === "parenthesized_declarator") {
+      inner = field(inner, "declarator") || inner.namedChild(0);
+    }
+    if (inner && inner.type === "identifier") {
+      return [declarator, inner];
+    }
+    declarator = inner && functionDeclarator(inner);
+  }
+  return [];
+}
+
 function describe(node) {
-  const declarator = functionDeclarator(field(node, "declarator"));
-  const name = declarator && field(declarator, "declarator");
+  const [declarator, name] = ownDeclarator(field(node, "declarator"));
   const body = field(node, "body");
-  if (!name || name.type !== "identifier" || !body) {
+  if (!name || !body) {
     return undefined;
   }
   const paramList = field(declarator, "parameters");
@@ -60,6 +77,8 @@ function describe(node) {
     params,
     variadic,
     paramList,
+    declarator,
+    nameNode: name,
     signatureRow: name.startPosition.row,
     body,
     // C-F4: every line between the braces counts (measured, CLAUDE.md §10).
