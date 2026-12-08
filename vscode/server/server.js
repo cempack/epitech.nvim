@@ -723,6 +723,7 @@ async function checkProject(uri) {
   try {
     result = await check.run(root, {
       cmd: settings.diagnostics.command, args: settings.diagnostics.args, hints: settings.hints.enabled,
+      makefile: settings.makefile.enabled, ignored: (file) => ignored.ignored(root, path.join(root, file)),
       hintOptions: hintOptions(), progress: (done, total) => progress.report(Math.round((done * 100) / Math.max(total, 1)),
         `${done}/${total} files`),
     });

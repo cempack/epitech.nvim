@@ -65,10 +65,22 @@ local function source_lines(source)
   return vim.split(source, "\n", { plain = true })
 end
 
+-- A node's range, extended over the `;` that closes a bare `struct x { … };`
+-- (a sibling of the specifier, not part of it): it belongs to the item.
+local function extent(node)
+  local start_row, start_col, end_row, end_col = node:range()
+  local next = node:next_sibling()
+  if next and next:type() == ";" then
+    local _, _, semi_row, semi_col = next:range()
+    end_row, end_col = semi_row, semi_col
+  end
+  return start_row, start_col, end_row, end_col
+end
+
 -- The first and last rows a node covers. A directive's node ends at column
 -- 0 of the next row, its newline included.
 local function rows(node)
-  local start_row, _, end_row, end_col = node:range()
+  local start_row, _, end_row, end_col = extent(node)
   if end_col == 0 and end_row > start_row then
     end_row = end_row - 1
   end
@@ -88,7 +100,7 @@ end
 -- Whether a node shares its first or last row with other code: the fix
 -- moves and removes whole rows.
 local function shares_line(node, lines)
-  local start_row, start_col, end_row, end_col = node:range()
+  local start_row, start_col, end_row, end_col = extent(node)
   if end_col == 0 and end_row > start_row then
     return not (lines[start_row + 1] or ""):sub(1, start_col):match("^%s*$")
   end

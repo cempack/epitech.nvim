@@ -49,11 +49,19 @@ function target(root, file) {
   return remembered && fs.existsSync(path.join(root, remembered)) ? path.join(root, remembered) : undefined;
 }
 
+// A node's end, extended over the `;` that closes a bare `struct x { ... };`
+// (a sibling of the specifier, not part of it): it belongs to the item.
+function endOf(node) {
+  const next = node.nextSibling;
+  return next && next.type === ";" ? next.endPosition : node.endPosition;
+}
+
 // The first and last rows a node covers (a directive ends at column 0 of the
 // next row).
 function rows(node) {
-  let endRow = node.endPosition.row;
-  if (node.endPosition.column === 0 && endRow > node.startPosition.row) {
+  const end = endOf(node);
+  let endRow = end.row;
+  if (end.column === 0 && endRow > node.startPosition.row) {
     endRow--;
   }
   return [node.startPosition.row, endRow];
@@ -74,7 +82,7 @@ function itemRows(node, lines) {
 // Whether a node shares its first or last row with other code.
 function sharesLine(node, lines) {
   const { row: startRow, column: startCol } = node.startPosition;
-  const { row: endRow, column: endCol } = node.endPosition;
+  const { row: endRow, column: endCol } = endOf(node);
   const before = !/^\s*$/.test((lines[startRow] || "").slice(0, startCol));
   if (endCol === 0 && endRow > startRow) {
     return before;

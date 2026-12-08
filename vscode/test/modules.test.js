@@ -194,6 +194,31 @@ test("update: versions and releases", () => {
   fs.rmSync(home, { recursive: true });
 });
 
+test("the project check leaves out silenced files and skips Makefiles when told", async () => {
+  await parser.init();
+  const check = require("../src/check");
+  const dir = tempDir("epitech-");
+  fs.mkdirSync(path.join(dir, "src"));
+  const fake = path.join(dir, "epiclang");
+  fs.writeFileSync(fake, "#!/bin/sh\nfor f; do :; done\necho \"$f:1:1: warning: [Banana] [Minor] x (C-G1)\" >&2\n");
+  fs.chmodSync(fake, 0o755);
+  fs.writeFileSync(path.join(dir, "src/a.c"), "int main(void)\n{\n    return 0;\n}\n");
+  fs.writeFileSync(path.join(dir, "src/Bad_Name.c"), "int b(void)\n{\n    return 0;\n}\n");
+  fs.writeFileSync(path.join(dir, "Makefile"), "all:\n\ttrue\n");
+  spawnSync("git", ["init", "-q"], { cwd: dir });
+  spawnSync("git", ["add", "-A"], { cwd: dir });
+  const files = (result) => [...new Set(result.entries.map((entry) => path.relative(dir, entry.file)))].sort();
+  const all = await check.run(dir, { cmd: fake, hints: false });
+  assert.deepStrictEqual(files(all), ["Makefile", "src/Bad_Name.c", "src/a.c"]);
+  const silenced = await check.run(dir, { cmd: fake, hints: false, ignored: (file) => file === "src/Bad_Name.c" });
+  assert.deepStrictEqual(files(silenced), ["Makefile", "src/a.c"], "no Banana report, no C-O4");
+  const wholeProject = await check.run(dir, { cmd: fake, ignored: () => true });
+  assert.deepStrictEqual(wholeProject.entries, []);
+  const noMakefile = await check.run(dir, { cmd: fake, hints: false, makefile: false });
+  assert.deepStrictEqual(files(noMakefile), ["src/Bad_Name.c", "src/a.c"]);
+  fs.rmSync(dir, { recursive: true });
+});
+
 test("the project check skips tracked files deleted from disk", async () => {
   await parser.init();
   const check = require("../src/check");

@@ -130,6 +130,19 @@ end, vim.tbl_filter(function(d)
 end, require("epitech.hints").collect(table.concat(shared_src, "\n"), root .. "/src/shared.c", { root = root }))),
   { "C-H1 belongs in a header (no automatic fix: it shares its line with other code)" }, "the hint says why")
 
+-- A plain `struct x { ... };` (no typedef) moves too: the `;` after the brace
+-- is part of the item, not other code on its last row.
+vim.fn.writefile({ "#ifndef PLAIN_H_", "    #define PLAIN_H_", "", "#endif" }, root .. "/include/plain.h")
+local plain = h.buffer(root .. "/src/plain.c", { "struct pair {", "    int a;", "};", "", "int plain(void)", "{",
+  "    return 0;", "}" })
+actions, client = h.code_actions(plain, h.rows(0))
+actions = h.actions_for(actions, "C-H1")
+h.assert_equal(#actions, 1, "plain struct gets the action")
+client:exec_cmd(actions[1].command, { bufnr = plain })
+h.assert_equal(vim.api.nvim_buf_get_lines(plain, 0, -1, false), { '#include "plain.h"', "", "int plain(void)", "{",
+  "    return 0;", "}" }, "plain struct removed with its semicolon")
+assert(vim.list_contains(vim.fn.readfile(root .. "/include/plain.h"), "};"), "semicolon moved too")
+
 -- Without include/<name>.h nor a remembered header, the project header is asked for.
 local other = h.buffer(root .. "/src/other.c", { "#define LIMIT 3", "", "int other(void)", "{", "    return LIMIT;",
   "}" })

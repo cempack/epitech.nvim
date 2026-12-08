@@ -193,6 +193,28 @@ test("a project check clears the files that came out clean", async () => {
   assert.strictEqual(fake.registry.collectionApis.banana.get(clean), undefined);
 });
 
+test("the project check honours the silenced files and makefile.enabled", async () => {
+  const key = "epitech.ignored";
+  const shown = () => fake.registry.trees["epitech.checkView"].getChildren().map((node) => node.code);
+  const files = () => fake.registry.trees["epitech.checkView"].getChildren().flatMap((node) => node.entries)
+    .map((found) => path.relative(dir, found.file));
+  await fake.registry.commands["epitech.checkProject"]();
+  assert.ok(shown().includes("C-O4") && files().includes("Makefile"), `before: ${shown()} ${files()}`);
+  await fake.memento.update(key, { [dir]: { project: false, files: ["BadName.c"] } });
+  fake.settings["makefile.enabled"] = false;
+  try {
+    await fake.registry.commands["epitech.checkProject"]();
+    assert.ok(!files().includes("BadName.c") && !files().includes("Makefile"), `${files()}`);
+    assert.ok(shown().includes("C-O1"), "the rest is still checked");
+    await fake.memento.update(key, { [dir]: { project: true, files: [] } });
+    await fake.registry.commands["epitech.checkProject"]();
+    assert.deepStrictEqual(shown(), [], "a silenced project has nothing");
+  } finally {
+    delete fake.settings["makefile.enabled"];
+    await fake.memento.update(key, undefined);
+  }
+});
+
 test("an #include goes right after a header, or after its blank line", () => {
   const head = ["/*", "** EPITECH PROJECT, 2026", "** demo", "** File description:", "** demo", "*/"];
   assert.strictEqual(extension.includeRow([...head, "int main(void)"]), 6);
