@@ -35,7 +35,15 @@ function M.catalog()
   for name, lines in pairs(sources) do
     local source = table.concat(lines, "\n")
     local tree = ts.parse_string(source)
-    local entry = { lines = lines, deps = {} }
+    local entry = { lines = lines, deps = {}, headers = {} }
+    -- Companion headers (info_param.h): templates/my/<name>.h, written next
+    -- to my.h and included by it.
+    for _, line in ipairs(lines) do
+      local extra = line:match('^#include "%.%./%.%./include/([%w_]+%.h)"$')
+      if extra and extra ~= "my.h" then
+        entry.headers[#entry.headers + 1] = extra
+      end
+    end
     for _, fn in ipairs(ts.collect_functions(tree, source)) do
       if fn.name == name then
         entry.prototype = require("epitech.header_sync").prototype(fn, source)
@@ -102,26 +110,55 @@ function M.relative_from(dir, path)
   return ("../"):rep(#from - i + 1) .. table.concat(to, "/", i)
 end
 
-local TEMPLATE_INCLUDE = '#include "../../include/my.h"'
-
 -- lib/my/<name>.c with its Epitech header; include is the path of my.h
--- from lib/my (../../include/my.h by default).
+-- from lib/my (../../include/my.h by default). Companion headers sit next
+-- to my.h.
 function M.file_lines(name, project_name, include)
   local lines = vim.list_extend(c_header(project_name, name), vim.list_extend({ "" }, M.catalog()[name].lines))
   if include then
+    local dir = include:gsub("my%.h$", "")
     for i, line in ipairs(lines) do
-      if line == TEMPLATE_INCLUDE then
-        lines[i] = '#include "' .. include .. '"'
+      local file = line:match('^#include "%.%./%.%./include/([%w_]+%.h)"$')
+      if file then
+        lines[i] = '#include "' .. dir .. file .. '"'
       end
     end
   end
   return lines
 end
 
+-- The companion headers names need, sorted.
+function M.headers(names)
+  local seen, all = {}, {}
+  for _, name in ipairs(names) do
+    for _, file in ipairs((M.catalog()[name] or { headers = {} }).headers) do
+      if not seen[file] then
+        seen[file] = true
+        all[#all + 1] = file
+      end
+    end
+  end
+  table.sort(all)
+  return all
+end
+
+-- A companion header with its Epitech header.
+function M.companion_lines(file, project_name)
+  return vim.list_extend(c_header(project_name, file:gsub("%.h$", "")),
+    vim.list_extend({ "" }, vim.fn.readfile(M.dir() .. "/" .. file)))
+end
+
 -- include/my.h holding the prototypes of names.
 function M.header_lines(project_name, names)
   local lines = c_header(project_name, "Prototypes of libmy")
   vim.list_extend(lines, { "", "#ifndef MY_H_", "    #define MY_H_", "" })
+  local companions = M.headers(names)
+  for _, file in ipairs(companions) do
+    lines[#lines + 1] = '    #include "' .. file .. '"'
+  end
+  if #companions > 0 then
+    lines[#lines + 1] = ""
+  end
   for _, name in ipairs(names) do
     lines[#lines + 1] = M.catalog()[name].prototype
   end
@@ -182,6 +219,9 @@ function M.templates(project_name, names)
   for _, name in ipairs(names) do
     files["lib/my/" .. name .. ".c"] = M.file_lines(name, project_name)
   end
+  for _, file in ipairs(M.headers(names)) do
+    files["include/" .. file] = M.companion_lines(file, project_name)
+  end
   return files
 end
 
@@ -206,8 +246,30 @@ local function add_prototypes(path, names)
         vim.list_extend(new, util.format_lines({ M.catalog()[name].prototype }))
       end
     end
-    local _, _, endif = header.guard_rows(lines)
-    if #new == 0 or not endif then
+    local _, define, endif = header.guard_rows(lines)
+    if not endif then
+      return
+    end
+    -- Companion headers are included right after the guard's #define.
+    local includes = {}
+    for _, file in ipairs(M.headers(names)) do
+      if not text:find('#%s*include%s+"' .. vim.pesc(file) .. '"') then
+        includes[#includes + 1] = '    #include "' .. file .. '"'
+      end
+    end
+    if #includes > 0 then
+      includes[#includes + 1] = ""
+      local at = define
+      if lines[define + 1] == "" then
+        at = define + 1
+      else
+        table.insert(includes, 1, "")
+      end
+      vim.api.nvim_buf_set_lines(buf, at, at, false, includes)
+      lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+      _, define, endif = header.guard_rows(lines)
+    end
+    if #new == 0 then
       return
     end
     local last = endif - 1
@@ -247,6 +309,13 @@ function M.add(root, names)
     end
   end
   local my_h = root .. "/" .. header_path
+  for _, file in ipairs(M.headers(added)) do
+    local companion = vim.fs.dirname(my_h) .. "/" .. file
+    if vim.fn.filereadable(companion) == 0 then
+      vim.fn.mkdir(vim.fs.dirname(companion), "p")
+      vim.fn.writefile(M.companion_lines(file, project_name), companion)
+    end
+  end
   if vim.fn.filereadable(my_h) == 0 and not util.loaded_buffer(my_h) then
     vim.fn.mkdir(vim.fs.dirname(my_h), "p")
     vim.fn.writefile(M.header_lines(project_name, added), my_h)

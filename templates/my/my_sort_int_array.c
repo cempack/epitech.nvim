@@ -1,25 +1,19 @@
 #include "../../include/my.h"
 
-static int sort_pass(int *tab, int size)
-{
-    int swapped = 0;
-    int i = 0;
-
-    while (i < size - 1) {
-        if (tab[i] > tab[i + 1]) {
-            my_swap(&tab[i], &tab[i + 1]);
-            swapped = 1;
-        }
-        i++;
-    }
-    return swapped;
-}
-
 void my_sort_int_array(int *tab, int size)
 {
-    int swapped = 1;
+    int i = 1;
+    int j;
+    int value;
 
-    while (swapped) {
-        swapped = sort_pass(tab, size);
+    while (i < size) {
+        value = tab[i];
+        j = i - 1;
+        while (j >= 0 && tab[j] > value) {
+            tab[j + 1] = tab[j];
+            j--;
+        }
+        tab[j + 1] = value;
+        i++;
     }
 }

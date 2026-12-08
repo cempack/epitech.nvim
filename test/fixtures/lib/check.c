@@ -1,7 +1,7 @@
 /*
 ** Behaviour of the libmy templates (templates/my/), compiled and run by
 ** test/lib.lua when a C compiler is available. Prints each failure and
-** exits 1 when there is one.
+** exits 1 when there is one; the printing functions write the last lines.
 */
 
 #include <limits.h>
@@ -20,103 +20,133 @@ static void check(int ok, char const *what)
     }
 }
 
+static int sign(int x)
+{
+    return (x > 0) - (x < 0);
+}
+
 static int reverse_cmp(char const *a, char const *b)
 {
     return strcmp(b, a);
 }
 
+static void free_words(char **words)
+{
+    for (int i = 0; words[i] != NULL; i++) {
+        free(words[i]);
+    }
+    free(words);
+}
+
 static void check_numbers(void)
 {
-    int tab[] = {4, -2, 9, 0, 3};
+    int tab[] = {5, -2, 9, 0, 3};
+    int a = 1;
+    int b = 2;
 
-    check(my_getnbr("--+-42abc") == -42, "my_getnbr signs");
-    check(my_getnbr("2147483647") == INT_MAX, "my_getnbr INT_MAX");
     check(my_getnbr("-2147483648") == INT_MIN, "my_getnbr INT_MIN");
+    check(my_getnbr("2147483647") == INT_MAX, "my_getnbr INT_MAX");
     check(my_getnbr("2147483648") == 0, "my_getnbr overflow");
-    check(my_compute_power_rec(2, 10) == 1024, "power");
-    check(my_compute_power_rec(2, -1) == 0, "power < 0");
-    check(my_compute_power_rec(5, 0) == 1, "power 0");
-    check(my_compute_power_rec(2, 31) == 0, "power overflow");
-    check(my_compute_square_root(49) == 7, "square root");
-    check(my_compute_square_root(50) == 0, "square root not whole");
-    check(my_compute_square_root(INT_MAX) == 0, "square root INT_MAX");
-    check(my_is_prime(2) && my_is_prime(97) && !my_is_prime(1), "is_prime");
-    check(!my_is_prime(-7) && !my_is_prime(91), "is_prime negatives");
-    check(my_find_prime_sup(90) == 97 && my_find_prime_sup(-5) == 2, "prime sup");
+    check(my_getnbr("+--42abc") == 42, "my_getnbr signs");
+    check(my_getnbr("--+-12") == -12, "my_getnbr minus");
+    check(my_getnbr("x12") == 0, "my_getnbr no number");
+    my_swap(&a, &b);
+    check(a == 2 && b == 1, "my_swap");
     my_sort_int_array(tab, 5);
-    check(tab[0] == -2 && tab[2] == 3 && tab[4] == 9, "sort int array");
+    check(tab[0] == -2 && tab[1] == 0 && tab[4] == 9, "my_sort_int_array");
+    check(my_compute_power_rec(2, 10) == 1024, "power_rec");
+    check(my_compute_power_rec(2, 31) == 0, "power_rec overflow");
+    check(my_compute_power_it(-2, 3) == -8, "power_it");
+    check(my_compute_power_it(10, 10) == 0, "power_it overflow");
+    check(my_compute_factorial_it(5) == 120, "factorial_it");
+    check(my_compute_factorial_rec(12) == 479001600, "factorial_rec");
+    check(my_compute_factorial_rec(13) == 0, "factorial_rec overflow");
+    check(my_compute_square_root(2147395600) == 46340, "square root");
+    check(my_compute_square_root(15) == 0, "no square root");
+    check(my_is_prime(2147483647) && !my_is_prime(1) && !my_is_prime(91), "is_prime");
+    check(my_find_prime_sup(14) == 17 && my_find_prime_sup(-5) == 2, "find_prime_sup");
+    check(my_find_prime_sup(INT_MAX) == INT_MAX, "find_prime_sup INT_MAX");
+    check(my_nbrlen(0) == 1 && my_nbrlen(-123) == 4, "nbrlen");
+    check(my_nbrlen(INT_MIN) == 11, "nbrlen INT_MIN");
+    check(my_abs(-4) == 4 && my_abs(3) == 3, "abs");
+    check(my_getnbr_base("-ff", "0123456789abcdef") == -255, "getnbr_base hex");
+    check(my_getnbr_base("101", "01") == 5, "getnbr_base binary");
+    check(my_getnbr_base("-80000000", "0123456789abcdef") == INT_MIN, "getnbr_base INT_MIN");
 }
 
 static void check_strings(void)
 {
-    char buffer[64];
-    char hay[] = "hello world";
+    char buf[64];
+    char word[] = "hello";
+    char text[] = "Hello World 42ab";
+    char *copy = my_strdup("dup");
 
-    check(my_strlen("hello") == 5 && my_strlen("") == 0, "strlen");
-    check(strcmp(my_strcpy(buffer, "abc"), "abc") == 0, "strcpy");
-    check(strcmp(my_strcat(buffer, "def"), "abcdef") == 0, "strcat");
-    check(strcmp(my_strncat(buffer, "ghij", 2), "abcdefgh") == 0, "strncat");
-    my_strncpy(buffer, "xy", 4);
-    check(buffer[0] == 'x' && buffer[2] == '\0' && buffer[3] == '\0', "strncpy");
-    check(my_strcmp("abc", "abd") < 0 && my_strcmp("b", "a") > 0, "strcmp");
-    check(my_strcmp("abc", "abc") == 0, "strcmp equal");
-    check(my_strncmp("abcx", "abcy", 3) == 0, "strncmp");
-    check(my_strncmp("abcx", "abcy", 4) < 0, "strncmp differs");
-    check(my_strstr(hay, "wor") == hay + 6 && my_strstr(hay, "") == hay, "strstr");
-    check(my_strstr(hay, "xyz") == NULL, "strstr missing");
-    my_strcpy(buffer, "abcd");
-    check(strcmp(my_revstr(buffer), "dcba") == 0, "revstr");
-    my_strcpy(buffer, "hey, how are you? 42WORds forty-two; fifty+one");
-    check(strcmp(my_strcapitalize(buffer),
-        "Hey, How Are You? 42words Forty-Two; Fifty+One") == 0, "capitalize");
-    check(strcmp(my_strupcase(buffer), "HEY, HOW ARE YOU? 42WORDS FORTY-TWO; FIFTY+ONE") == 0, "upcase");
-    check(my_str_isnum("123") && !my_str_isnum("12a"), "isnum");
-    check(my_str_isalpha("abC") && !my_str_isalpha("ab1"), "isalpha");
-    check(my_str_islower("abc") && !my_str_islower("aBc"), "islower");
-    check(my_str_isupper("ABC") && !my_str_isupper("AbC"), "isupper");
-    check(my_str_isprintable("a b~") && !my_str_isprintable("a\tb"), "isprintable");
+    check(my_strlen("") == 0 && my_strlen("abc") == 3, "my_strlen");
+    check(strcmp(my_strcpy(buf, "abc"), "abc") == 0, "my_strcpy");
+    memset(buf, 'x', 10);
+    my_strncpy(buf, "ab", 5);
+    check(buf[2] == '\0' && buf[4] == '\0' && buf[5] == 'x', "my_strncpy pads");
+    check(strcmp(my_revstr(word), "olleh") == 0, "my_revstr");
+    check(my_strstr(text, "World") == text + 6, "my_strstr");
+    check(my_strstr(text, "xyz") == NULL, "my_strstr none");
+    check(sign(my_strcmp("abc", "abd")) == -1, "my_strcmp");
+    check(sign(my_strcmp("\xe9", "a")) == 1, "my_strcmp unsigned");
+    check(my_strncmp("abcx", "abcy", 3) == 0, "my_strncmp");
+    strcpy(buf, "hEy 42aB cd-ef+gh");
+    check(strcmp(my_strcapitalize(buf), "Hey 42ab Cd-Ef+Gh") == 0, "strcapitalize");
+    strcpy(buf, "aBc");
+    check(strcmp(my_strupcase(buf), "ABC") == 0, "strupcase");
+    check(strcmp(my_strlowcase(buf), "abc") == 0, "strlowcase");
+    check(my_str_isalpha("abZ") && !my_str_isalpha("a1"), "str_isalpha");
+    check(my_str_isnum("") && !my_str_isnum("1a"), "str_isnum");
+    check(my_str_islower("ab") && !my_str_isupper("Ab"), "str_islower/isupper");
+    check(my_str_isprintable("a ~") && !my_str_isprintable("\n"), "isprintable");
+    strcpy(buf, "ab");
+    check(strcmp(my_strcat(buf, "cd"), "abcd") == 0, "my_strcat");
+    check(strcmp(my_strncat(buf, "efgh", 2), "abcdef") == 0, "my_strncat");
+    check(copy != NULL && strcmp(copy, "dup") == 0, "my_strdup");
+    free(copy);
 }
 
 static void check_arrays(void)
 {
-    char **words = my_str_to_word_array("  hello,world 42 ");
-    char *argv[] = {"./a.out", "one", "two"};
-    char *joined = concat_params(3, argv);
-    char *copy = my_strdup("copy");
+    char **words = my_str_to_word_array("  one\ttwo  three ", ' ');
+    char *fruits[] = {"pear", "apple", "fig", NULL};
+    char *args[] = {"b", "a", "c"};
+    char *joined = concat_params(3, args);
 
-    check(words != NULL && strcmp(words[0], "hello") == 0, "word array 0");
-    check(strcmp(words[1], "world") == 0 && strcmp(words[2], "42") == 0, "word array 1, 2");
-    check(words[3] == NULL, "word array end");
-    my_sort_word_array(words);
-    check(strcmp(words[0], "42") == 0 && strcmp(words[2], "world") == 0, "sort words");
-    my_advanced_sort_word_array(words, reverse_cmp);
-    check(strcmp(words[0], "world") == 0 && strcmp(words[2], "42") == 0, "advanced sort");
-    check(strcmp(joined, "./a.out\none\ntwo") == 0, "concat_params");
-    check(strcmp(copy, "copy") == 0, "strdup");
+    check(words[3] == NULL && strcmp(words[1], "two") == 0, "word array");
+    free_words(words);
+    words = my_str_to_word_array("a,,b,", ',');
+    check(strcmp(words[1], "b") == 0 && words[2] == NULL, "word array sep");
+    free_words(words);
+    my_sort_word_array(fruits);
+    check(strcmp(fruits[0], "apple") == 0, "sort_word_array");
+    my_advanced_sort_word_array(fruits, &reverse_cmp);
+    check(strcmp(fruits[0], "pear") == 0, "advanced_sort_word_array");
+    check(strcmp(joined, "b\na\nc") == 0, "concat_params");
     free(joined);
-    free(copy);
 }
 
 int main(void)
 {
-    char *words[] = {"a", "b", NULL};
-    int a = 1;
-    int b = 2;
+    char *args[] = {"b", "a"};
+    struct info_param *params = my_params_to_array(2, args);
 
     check_numbers();
     check_strings();
     check_arrays();
-    my_swap(&a, &b);
-    check(a == 2 && b == 1, "swap");
+    check(params[0].length == 1 && params[2].str == NULL, "params_to_array");
     fflush(stdout);
     my_put_nbr(INT_MIN);
     my_putchar(' ');
-    my_put_nbr(0);
-    my_putchar(' ');
-    my_putstr("x");
+    my_putnbr_base(255, "0123456789ABCDEF");
     my_isneg(-1);
+    my_putchar('\n');
     my_showstr("a\tb\n");
     my_putchar('\n');
-    my_show_word_array(words);
+    my_showmem("hello world!", 12);
+    my_show_param_array(params);
+    my_sort_params(2, args);
     return failures > 0;
 }

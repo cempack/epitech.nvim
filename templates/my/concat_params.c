@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include "../../include/my.h"
 
-static int get_params_size(int argc, char **argv)
+static int get_size(int argc, char **argv)
 {
     int size = 0;
     int i = 0;
@@ -15,7 +15,7 @@ static int get_params_size(int argc, char **argv)
 
 char *concat_params(int argc, char **argv)
 {
-    char *result = malloc(sizeof(char) * (get_params_size(argc, argv) + 1));
+    char *result = malloc(sizeof(char) * (get_size(argc, argv) + 1));
     int i = 0;
 
     if (result == NULL) {

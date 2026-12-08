@@ -5,7 +5,6 @@ static void put_hex_byte(unsigned char c)
     char const *digits = "0123456789abcdef";
     int const base = 16;
 
-    my_putchar('\\');
     my_putchar(digits[c / base]);
     my_putchar(digits[c % base]);
 }
@@ -18,7 +17,8 @@ int my_showstr(char const *str)
         if (str[i] >= ' ' && str[i] <= '~') {
             my_putchar(str[i]);
         } else {
-            put_hex_byte(str[i]);
+            my_putchar('\\');
+            put_hex_byte((unsigned char)str[i]);
         }
         i++;
     }

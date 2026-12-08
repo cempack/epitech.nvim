@@ -7,6 +7,5 @@ int my_isneg(int n)
     } else {
         my_putchar('P');
     }
-    my_putchar('\n');
     return 0;
 }

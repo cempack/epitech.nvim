@@ -2,20 +2,16 @@
 
 char *my_revstr(char *str)
 {
-    int start = 0;
-    int end = 0;
-    char swap;
+    int i = 0;
+    int j = my_strlen(str) - 1;
+    char temp;
 
-    while (str[end] != '\0') {
-        end++;
-    }
-    end--;
-    while (start < end) {
-        swap = str[start];
-        str[start] = str[end];
-        str[end] = swap;
-        start++;
-        end--;
+    while (i < j) {
+        temp = str[i];
+        str[i] = str[j];
+        str[j] = temp;
+        i++;
+        j--;
     }
     return str;
 }

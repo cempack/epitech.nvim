@@ -3,9 +3,9 @@
 
 int my_getnbr(char const *str)
 {
-    long nb = 0;
-    int sign = 1;
     int i = 0;
+    long result = 0;
+    int sign = 1;
 
     while (str[i] == '-' || str[i] == '+') {
         if (str[i] == '-') {
@@ -14,11 +14,11 @@ int my_getnbr(char const *str)
         i++;
     }
     while (str[i] >= '0' && str[i] <= '9') {
-        nb = nb * 10 + str[i] - '0';
-        if (nb * sign > INT_MAX || nb * sign < INT_MIN) {
+        result = result * 10 + (str[i] - '0');
+        if (result * sign > INT_MAX || result * sign < INT_MIN) {
             return 0;
         }
         i++;
     }
-    return nb * sign;
+    return (int)(result * sign);
 }

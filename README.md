@@ -162,13 +162,15 @@ writes the same skeleton when it clones a project with a bootstrap.
 with its Epitech header (a `.h` gets its guard), adds it to the Makefile's
 `SRC` (or `TEST_SRC` under `tests/`) and opens it.
 
-**libmy, on demand.** The plugin carries your Pool's libmy: 35 functions
-with the Pool's prototypes, one per file, written to pass Banana. Call
-`my_strdup(src)`, hit `<leader>ca` → **Add my_strdup to lib/my**: it copies
-`my_strdup.c` and what it calls (`my_strcpy`, `my_strlen`) into `lib/my`,
-adds them to `lib/my/Makefile` and `my.h`, and includes `my.h`.
-`:EpitechLib` picks from the list, `:EpitechLib my_getnbr my_revstr` adds
-several.
+**libmy, on demand.** The plugin carries your Pool's libmy: 48 functions
+(days 03 to 10, plus `my_nbrlen`, `my_abs`, `my_getnbr_base` and
+`my_putnbr_base`), one per file, written to pass Banana and checked under
+AddressSanitizer. Call `my_strdup(src)`, hit `<leader>ca` → **Add my_strdup
+to lib/my**: it copies `my_strdup.c` and what it calls (`my_strcpy`,
+`my_strlen`) into `lib/my`, adds them to `lib/my/Makefile` and `my.h`, and
+includes `my.h`. A function needing a type (`my_params_to_array`) brings its
+header (`info_param.h`) along. `:EpitechLib` picks from the list,
+`:EpitechLib my_getnbr my_revstr` adds several.
 
 ## Write
 

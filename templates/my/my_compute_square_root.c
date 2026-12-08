@@ -2,16 +2,16 @@
 
 int my_compute_square_root(int nb)
 {
-    long root = 1;
+    int i = 1;
 
     if (nb <= 0) {
         return 0;
     }
-    while (root * root < nb) {
-        root++;
-    }
-    if (root * root == nb) {
-        return root;
+    while (i <= nb / i) {
+        if (i * i == nb) {
+            return i;
+        }
+        i++;
     }
     return 0;
 }

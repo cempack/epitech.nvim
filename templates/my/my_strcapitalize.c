@@ -11,20 +11,19 @@ static int is_alphanumeric(char c)
     return c >= '0' && c <= '9';
 }
 
-static int starts_word(char const *str, int i)
-{
-    return i == 0 || !is_alphanumeric(str[i - 1]);
-}
-
 char *my_strcapitalize(char *str)
 {
     int i = 0;
+    int new_word = 1;
 
-    my_strlowcase(str);
     while (str[i] != '\0') {
-        if (str[i] >= 'a' && str[i] <= 'z' && starts_word(str, i)) {
+        if (str[i] >= 'A' && str[i] <= 'Z') {
+            str[i] = str[i] - 'A' + 'a';
+        }
+        if (new_word && str[i] >= 'a' && str[i] <= 'z') {
             str[i] = str[i] - 'a' + 'A';
         }
+        new_word = !is_alphanumeric(str[i]);
         i++;
     }
     return str;

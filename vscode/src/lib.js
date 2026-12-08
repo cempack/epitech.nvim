@@ -12,7 +12,7 @@ const scaffold = require("./scaffold");
 const ts = require("./ts");
 const { formatText } = require("./format");
 
-const TEMPLATE_INCLUDE = '#include "../../include/my.h"';
+const TEMPLATE_INCLUDE = /^#include "\.\.\/\.\.\/include\/(\w+\.h)"$/;
 
 const read = (file) => fs.readFileSync(file, "utf8").replace(/\n$/, "").split("\n");
 const write = (file, lines) => {
@@ -40,10 +40,15 @@ function missing(root, wanted) {
     && !fs.existsSync(path.join(root, "lib/my", `${name}.c`)));
 }
 
+// include is the path of my.h from lib/my; companion headers sit next to it.
 function fileLines(name, projectName, include) {
   const year = String(new Date().getFullYear());
+  const dir = include.replace(/my\.h$/, "");
   return header.headerLines(header.styles.c, projectName, name, year).concat([""],
-    scaffold.catalog()[name].lines.map((line) => (line === TEMPLATE_INCLUDE ? `#include "${include}"` : line)));
+    scaffold.catalog()[name].lines.map((line) => {
+      const match = line.match(TEMPLATE_INCLUDE);
+      return match ? `#include "${dir}${match[1]}"` : line;
+    }));
 }
 
 function wrap(lines, formatOptions) {
@@ -54,9 +59,24 @@ function wrap(lines, formatOptions) {
   }
 }
 
+// Companion headers are included right after the guard's #define.
+function addIncludes(lines, files) {
+  const text = lines.join("\n");
+  const missingFiles = files.filter((file) => !new RegExp(`#\\s*include\\s+"${file.replace(".", "\\.")}"`).test(text));
+  const define = lines.findIndex((line) => /^\s*#\s*define\s+\w+_H_?\s*$/.test(line));
+  if (missingFiles.length === 0 || define < 0) {
+    return lines;
+  }
+  const includes = missingFiles.map((file) => `    #include "${file}"`).concat([""]);
+  if (lines[define + 1] === "") {
+    return lines.slice(0, define + 2).concat(includes, lines.slice(define + 2));
+  }
+  return lines.slice(0, define + 1).concat([""], includes, lines.slice(define + 1));
+}
+
 // Prototypes go before the guard's #endif, after the other prototypes.
 function addPrototypes(file, added, formatOptions) {
-  const lines = read(file);
+  const lines = addIncludes(read(file), scaffold.libHeaders(added));
   const text = lines.join("\n");
   const fresh = added.filter((name) => !new RegExp(`(?<![A-Za-z0-9_])${name}\\(`).test(text))
     .flatMap((name) => wrap([scaffold.catalog()[name].prototype], formatOptions));
@@ -67,7 +87,11 @@ function addPrototypes(file, added, formatOptions) {
       break;
     }
   }
-  if (fresh.length === 0 || endif < 0) {
+  if (endif < 0) {
+    return;
+  }
+  if (fresh.length === 0) {
+    write(file, lines);
     return;
   }
   let last = endif - 1;
@@ -110,6 +134,12 @@ function add(root, wanted, formatOptions) {
     write(libMakefile, scaffold.libMakefile(projectName, added));
   }
   const myFile = path.join(root, my);
+  for (const file of scaffold.libHeaders(added)) {
+    const companion = path.join(path.dirname(myFile), file);
+    if (!fs.existsSync(companion)) {
+      write(companion, scaffold.companionLines(file, projectName));
+    }
+  }
   if (fs.existsSync(myFile)) {
     addPrototypes(myFile, added, formatOptions);
   } else {

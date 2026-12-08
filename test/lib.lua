@@ -13,12 +13,15 @@ end
 local year = os.date("%Y")
 
 -- The catalog: the Pool's libmy, with its prototypes and what each calls.
-h.assert_equal(#lib.names(), 35, "35 functions")
+h.assert_equal(#lib.names(), 48, "48 functions")
 h.assert_equal(lib.catalog().my_strdup.prototype, "char *my_strdup(char const *src);", "prototype")
 h.assert_equal(lib.catalog().my_strdup.deps, { "my_strcpy", "my_strlen" }, "dependencies")
 h.assert_equal(lib.catalog().my_strlen.deps, {}, "no dependencies")
-h.assert_equal(lib.resolve({ "my_strstr", "nope" }), { "my_strncmp", "my_strstr" }, "resolve")
-h.assert_equal(lib.resolve({ "concat_params" }), { "concat_params", "my_strcat", "my_strlen" }, "resolve deeper")
+h.assert_equal(lib.resolve({ "my_strstr", "nope" }), { "my_strstr" }, "resolve")
+h.assert_equal(lib.resolve({ "concat_params" }), { "concat_params", "my_strcat", "my_strcpy", "my_strlen" },
+  "resolve deeper")
+h.assert_equal(lib.catalog().my_params_to_array.headers, { "info_param.h" }, "companion header")
+h.assert_equal(lib.headers({ "my_strlen", "my_show_param_array" }), { "info_param.h" }, "headers needed")
 
 -- Every file comes out of the formatter unchanged, with no hint, and the
 -- Makefile passes the Makefile checks.
@@ -38,11 +41,13 @@ h.assert_equal(vim.list_slice(all["lib/my/my_strlen.c"], 1, 8), {
   "/*", "** EPITECH PROJECT, " .. year, "** demo", "** File description:", "** my_strlen", "*/", "",
   '#include "../../include/my.h"',
 }, "an Epitech header on each file")
-h.assert_equal(vim.list_slice(all["include/my.h"], 5, 13), {
-  "** Prototypes of libmy", "*/", "", "#ifndef MY_H_", "    #define MY_H_", "",
-  "char *concat_params(int argc, char **argv);", "int my_advanced_sort_word_array(char **tab,",
+h.assert_equal(vim.list_slice(all["include/my.h"], 5, 16), {
+  "** Prototypes of libmy", "*/", "", "#ifndef MY_H_", "    #define MY_H_", "", '    #include "info_param.h"', "",
+  "char *concat_params(int argc, char **argv);", "int my_abs(int nb);", "int my_advanced_sort_word_array(char **tab,",
   "    int (*cmp)(char const *, char const *));",
-}, "my.h, long prototypes wrapped")
+}, "my.h includes its companion, long prototypes wrapped")
+h.assert_equal(vim.list_slice(all["include/info_param.h"], 5, 10), { "** info_param", "*/", "",
+  "#ifndef INFO_PARAM_H_", "    #define INFO_PARAM_H_", "" }, "companion header written")
 h.assert_equal(vim.list_slice(lib.makefile("demo", { "my_putstr", "my_strlen" }), 5, 14), {
   "## Makefile of libmy", "##", "", "CC = gcc", "", "NAME = libmy.a", "", "SRC = my_putstr.c \\",
   "\t\tmy_strlen.c", "",
@@ -65,7 +70,9 @@ if cc then
   assert(linked.code == 0, linked.stderr)
   local ran = vim.system({ dir .. "/check" }, { text = true }):wait()
   assert(ran.code == 0, ran.stdout)
-  h.assert_equal(ran.stdout, "-2147483648 0 xN\na\\09b\\0a\na\nb\n", "printed output")
+  h.assert_equal(ran.stdout, table.concat({ "-2147483648 FFN", "a\\09b\\0a",
+    "00000000: 6865 6c6c 6f20 776f 726c 6421            hello world!", "b", "1", "b", "a", "1", "a", "a", "b", "" },
+    "\n"), "printed output")
   vim.fn.delete(dir, "rf")
 else
   print("Skipping the libmy compile test: no C compiler")
@@ -100,7 +107,7 @@ h.assert_equal(vim.fn.getcompletion("EpitechLib my_str_is", "cmdline"), { "my_st
   "my_str_isnum", "my_str_isprintable", "my_str_isupper" }, "completion")
 -- Without a name: a picker of what's missing.
 vim.ui.select = function(items, _, on_choice)
-  h.assert_equal(#items, 35 - 3, "only missing functions offered")
+  h.assert_equal(#items, 48 - 3, "only missing functions offered")
   h.assert_equal(items[1], "char *concat_params(int argc, char **argv);", "items are prototypes")
   on_choice(items[1])
 end
@@ -148,6 +155,23 @@ client:exec_cmd(actions[1].command, { bufnr = buf })
 h.assert_equal(vim.api.nvim_buf_get_lines(buf, 0, 2, false), { '#include "my.h"', "" }, "my.h included by name")
 h.assert_equal(require("epitech.fixes.lib").include_path(root, root .. "/lib/my/x.c"), "../../include/my.h",
   "lib/my keeps its path: its Makefile passes no -I")
+cleanup()
+
+-- A function needing a companion header: it's written next to my.h, which
+-- includes it inside its guard.
+root, cleanup = h.temp_project({
+  ["Makefile"] = { "NAME = demo", "", "SRC = src/main.c" },
+  ["include/my.h"] = { "#ifndef MY_H_", "    #define MY_H_", "", "int my_strlen(char const *str);", "", "#endif" },
+  ["lib/my/my_strlen.c"] = { "int my_strlen(char const *str)", "{", "    return 0;", "}" },
+  ["lib/my/Makefile"] = { "NAME = libmy.a", "", "SRC = my_strlen.c" },
+})
+lib.add(root, { "my_show_param_array" })
+h.assert_equal(vim.fn.filereadable(root .. "/include/info_param.h"), 1, "companion written")
+local my_h = vim.fn.readfile(root .. "/include/my.h")
+h.assert_equal(vim.list_slice(my_h, 1, 5), { "#ifndef MY_H_", "    #define MY_H_", "", '    #include "info_param.h"', "" },
+  "my.h includes it")
+h.assert_equal(vim.fn.readfile(root .. "/lib/my/my_show_param_array.c")[9], '#include "../../include/info_param.h"',
+  "the function includes it from lib/my")
 cleanup()
 
 print("Epitech libmy tests passed")

@@ -126,7 +126,11 @@ function catalog() {
   catalogCache = {};
   for (const [name, lines] of Object.entries(sources)) {
     const source = lines.join("\n");
-    const entry = { lines, deps: [] };
+    // Companion headers (info_param.h): templates/my/<name>.h, written next
+    // to my.h and included by it.
+    const headers = lines.map((line) => line.match(/^#include "\.\.\/\.\.\/include\/(\w+\.h)"$/))
+      .filter((m) => m && m[1] !== "my.h").map((m) => m[1]);
+    const entry = { lines, deps: [], headers };
     ts.withTree(source, (root) => {
       for (const fn of ts.functions(root)) {
         if (fn.name === name) {
@@ -160,9 +164,20 @@ function resolveLib(names) {
   return all.sort();
 }
 
+// The companion headers names need, sorted.
+function libHeaders(names) {
+  return [...new Set(names.flatMap((name) => (catalog()[name] ? catalog()[name].headers : [])))].sort();
+}
+
+// A companion header with its Epitech header.
+function companionLines(file, project) {
+  return cHeader(project, file.replace(/\.h$/, "")).concat([""], readTemplate("my", file));
+}
+
 function libHeaderLines(project, names, formatOptions) {
+  const companions = libHeaders(names).map((file) => `    #include "${file}"`);
   const lines = cHeader(project, "Prototypes of libmy").concat(["", "#ifndef MY_H_", "    #define MY_H_", ""],
-    names.map((name) => catalog()[name].prototype), ["", "#endif"]);
+    companions, companions.length ? [""] : [], names.map((name) => catalog()[name].prototype), ["", "#endif"]);
   // C-F3: a long prototype is wrapped like the formatter does.
   try {
     return formatText(lines.join("\n") + "\n", formatOptions).replace(/\n$/, "").split("\n");
@@ -190,6 +205,9 @@ function libTemplates(project, names, options = DEFAULTS, formatOptions) {
   };
   for (const name of resolved) {
     files[`lib/my/${name}.c`] = cHeader(project, name).concat([""], catalog()[name].lines);
+  }
+  for (const file of libHeaders(resolved)) {
+    files[`include/${file}`] = companionLines(file, project);
   }
   return files;
 }
@@ -399,5 +417,5 @@ function sourceVariable(relative, makefileLines) {
 module.exports = {
   DEFAULTS, LIBRARIES, libraryFlags, makefile, base, errorFile, catalog, resolveLib, libTemplates, templates,
   create, assignments, addSource, newFile, sourceVariable, ERROR_FILE_LIB, BOOTSTRAP, bootstrapMakefile,
-  bootstrapTemplates, bootstrapParent, createBootstrap, libMakefile, libHeaderLines,
+  bootstrapTemplates, bootstrapParent, createBootstrap, libMakefile, libHeaderLines, libHeaders, companionLines,
 };

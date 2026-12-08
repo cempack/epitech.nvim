@@ -2,8 +2,8 @@
 
 void my_swap(int *a, int *b)
 {
-    int swap = *a;
+    int c = *a;
 
     *a = *b;
-    *b = swap;
+    *b = c;
 }

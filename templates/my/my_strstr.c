@@ -3,18 +3,19 @@
 
 char *my_strstr(char *str, char const *to_find)
 {
-    int len = 0;
     int i = 0;
+    int j;
 
-    while (to_find[len] != '\0') {
-        len++;
-    }
-    if (len == 0) {
+    if (to_find[0] == '\0') {
         return str;
     }
     while (str[i] != '\0') {
-        if (my_strncmp(str + i, to_find, len) == 0) {
-            return str + i;
+        j = 0;
+        while (to_find[j] != '\0' && str[i + j] == to_find[j]) {
+            j++;
+        }
+        if (to_find[j] == '\0') {
+            return &str[i];
         }
         i++;
     }

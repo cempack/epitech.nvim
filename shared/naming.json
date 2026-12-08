@@ -38,6 +38,8 @@
     "my_putnbr_base", "my_show_word_array", "my_str_to_word_array", "my_print_alpha",
     "my_print_revalpha", "my_print_digits", "my_print_comb", "my_print_comb2", "my_print_combn",
     "my_evil_str", "my_atoi", "my_itoa", "my_memset", "my_memcpy", "my_realloc", "my_calloc",
-    "my_printf", "main"
+    "my_printf", "my_abs", "my_nbrlen", "my_print_params", "my_rev_params", "my_sort_params",
+    "my_compute_factorial_it", "my_compute_factorial_rec", "my_sort_word_array", "my_advanced_sort_word_array",
+    "my_params_to_array", "my_show_param_array", "concat_params", "main"
   ]
 }
