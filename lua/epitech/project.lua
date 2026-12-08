@@ -378,7 +378,13 @@ function M.project_header(root, callback)
   if vim.fn.filereadable(root .. "/include/" .. name .. ".h") == 1 then
     return callback(root .. "/include/" .. name .. ".h")
   end
-  local in_include = vim.fn.glob(root .. "/include/*.h", false, true)
+  -- Listed, not globbed: a root like "p[x]" would read as a pattern.
+  local in_include = {}
+  for file, type in vim.fs.dir(root .. "/include") do
+    if file:match("^[^.].*%.h$") and type ~= "directory" then
+      in_include[#in_include + 1] = root .. "/include/" .. file
+    end
+  end
   if #in_include == 1 then
     return callback(absolute(in_include[1]))
   end

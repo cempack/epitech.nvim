@@ -174,6 +174,11 @@ with_select({}, function(asked)
   vim.fn.writefile({}, root .. "/include/only.h")
   h.assert_equal(header_of(root), root .. "/include/only.h", "the only header in include/")
   h.assert_equal(#asked, 0, "no question when the header is obvious")
+  -- Brackets in the root's path are only characters.
+  local bracketed = vim.fs.dirname(root) .. "/p[x]" .. vim.fs.basename(root)
+  vim.fn.rename(root, bracketed)
+  h.assert_equal(header_of(bracketed), bracketed .. "/include/only.h", "a root with brackets")
+  vim.fn.rename(bracketed, root)
 end)
 cleanup()
 
