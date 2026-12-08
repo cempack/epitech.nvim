@@ -57,7 +57,7 @@ jobs:
         run: |
           # Every file the push changed (all of them for a new branch).
           if [ "${{ github.event_name }}" = workflow_dispatch ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
-              || git diff --name-only "$BEFORE" HEAD | grep -qE '^(vscode/|shared/|snippets/|templates/|epitech\.clang-format|lua/epitech/format\.lua)'; then
+              || git diff --name-only "$BEFORE" HEAD | grep -qE '^(vscode/|zed/|shared/|snippets/|templates/|epitech\.clang-format|lua/epitech/format\.lua)'; then
             echo vscode=true >> "$GITHUB_OUTPUT"
           else
             echo vscode=false >> "$GITHUB_OUTPUT"
@@ -82,12 +82,21 @@ jobs:
           version="$(node -p 'require("./package.json").version.replace(/\.\d+$/, "")').${{ github.run_number }}"
           npm version --no-git-tag-version "$version"
           npm run package
+          node scripts/package-server.js
           echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build the Zed extension
+        run: |
+          rustup target add wasm32-wasip2
+          cp snippets/c.json zed/snippets/c.json
+          zed/package.sh
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "vscode-v$VERSION" vscode/epitech.vsix \
-              --title "VS Code extension $VERSION" \
-              --notes "Install: code --install-extension epitech.vsix (epitech-toolkit does it for you)." \
+              vscode/dist/epitech-lsp.tar.gz zed/dist/epitech-zed.tar.gz \
+              --title "Editor extensions $VERSION" \
+              --notes "VS Code: curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/vscode/install.sh | bash
+          Zed: curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/zed/install.sh | bash
+          epitech.vsix is the VS Code extension, epitech-zed.tar.gz the Zed extension, epitech-lsp.tar.gz the language server Zed runs (Node, --stdio)." \
               --target "$GITHUB_SHA" --latest

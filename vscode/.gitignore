@@ -3,3 +3,4 @@ vendor/
 data/
 *.vsix
 LICENSE
+dist/

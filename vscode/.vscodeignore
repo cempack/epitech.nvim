@@ -4,3 +4,5 @@ scripts/**
 .gitignore
 *.vsix
 .vscode/**
+server/**
+dist/**

@@ -460,10 +460,13 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "vendor": "node scripts/vendor.js",
-    "package": "node scripts/vendor.js && vsce package --no-dependencies -o epitech.vsix"
+    "package": "node scripts/vendor.js && vsce package --no-dependencies -o epitech.vsix",
+    "package-server": "node scripts/vendor.js && node scripts/package-server.js"
   },
   "dependencies": {
     "tree-sitter-c": "0.24.1",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.16",
     "web-tree-sitter": "0.25.10"
   },
   "devDependencies": {

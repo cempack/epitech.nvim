@@ -1,0 +1,224 @@
+#!/usr/bin/env bash
+# Installs the Epitech extension for Zed, with nothing else to set up:
+#
+#   curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/zed/install.sh | bash
+#
+# It puts the extension in Zed's extensions folder, points C at it (formatter,
+# inlay hints for the meters, .h files as C) in Zed's settings, and checks for
+# clang-format 21 or newer, which the formatter needs. Zed runs the language
+# server on its own Node and downloads it on first use. Run it again to update.
+# EPITECH_ZED_ARCHIVE=path/to/epitech-zed.tar.gz installs a local build.
+set -euo pipefail
+
+REPO="cempack/epitech.nvim"
+URL="https://github.com/$REPO/releases/latest/download/epitech-zed.tar.gz"
+
+bold=$'\e[1m' dim=$'\e[2m' green=$'\e[32m' yellow=$'\e[33m' red=$'\e[31m' reset=$'\e[0m'
+[ -t 2 ] || { bold='' dim='' green='' yellow='' red='' reset=''; }
+ok() { printf '  %s✓%s %s\n' "$green" "$reset" "$*" >&2; }
+warn() { printf '  %s!%s %s\n' "$yellow" "$reset" "$*" >&2; }
+die() { printf '  %s✗%s %s\n' "$red" "$reset" "$*" >&2; exit 1; }
+
+# Asks on the terminal even when the script comes through a pipe; no
+# terminal means the default.
+ask() {
+    local answer=""
+    if [ -r /dev/tty ] && { exec 3</dev/tty; } 2>/dev/null; then
+        printf '  %s?%s %s %s[%s]%s ' "$bold" "$reset" "$1" "$dim" "$2" "$reset" >&2
+        read -r answer <&3 || true
+        exec 3<&-
+    fi
+    answer="${answer:-$2}"
+    case "$answer" in [yY]*) return 0 ;; *) return 1 ;; esac
+}
+
+zed_dirs() {
+    case "$(uname -s)" in
+        Darwin)
+            data="$HOME/Library/Application Support/Zed"
+            config="$HOME/.config/zed"
+            ;;
+        *)
+            if [ -d "$HOME/.var/app/dev.zed.Zed" ] && ! command -v zed >/dev/null && ! command -v zeditor >/dev/null; then
+                data="$HOME/.var/app/dev.zed.Zed/data/zed"
+                config="$HOME/.var/app/dev.zed.Zed/config/zed"
+            else
+                data="${XDG_DATA_HOME:-$HOME/.local/share}/zed"
+                config="${XDG_CONFIG_HOME:-$HOME/.config}/zed"
+            fi
+            ;;
+    esac
+}
+
+tmp=""
+trap '[ -z "$tmp" ] || rm -rf "$tmp"' EXIT
+
+install_extension() {
+    local archive
+    tmp="$(mktemp -d)"
+    if [ -n "${EPITECH_ZED_ARCHIVE:-}" ]; then
+        archive="$EPITECH_ZED_ARCHIVE"
+    else
+        archive="$tmp/epitech-zed.tar.gz"
+        curl -fsSL "$URL" -o "$archive" || die "couldn't download $URL"
+    fi
+    tar -xzf "$archive" -C "$tmp" || die "the archive is damaged"
+    [ -f "$tmp/epitech/extension.wasm" ] || die "the archive has no extension.wasm"
+    mkdir -p "$data/extensions/installed"
+    rm -rf "$data/extensions/installed/epitech.new"
+    mv "$tmp/epitech" "$data/extensions/installed/epitech.new"
+    rm -rf "$data/extensions/installed/epitech"
+    mv "$data/extensions/installed/epitech.new" "$data/extensions/installed/epitech"
+    ok "extension installed in ${data/#$HOME/~}/extensions/installed/epitech"
+}
+
+SNIPPET='{
+  "file_types": { "C": ["h"] },
+  "languages": {
+    "C": {
+      "formatter": { "language_server": { "name": "epitech" } },
+      "format_on_save": "on",
+      "tab_size": 4,
+      "inlay_hints": { "enabled": true }
+    }
+  }
+}'
+
+# Merges SNIPPET into settings.json without dropping anything the user set
+# for C. Zed's settings allow comments, which a rewrite would lose: ask first.
+configure() {
+    local settings="$config/settings.json"
+    if ! command -v python3 >/dev/null; then
+        warn "no python3 to edit Zed's settings: add this to ${settings/#$HOME/~} yourself"
+        printf '%s\n' "$SNIPPET" >&2
+        return
+    fi
+    mkdir -p "$config"
+    local status=0
+    SETTINGS="$settings" SNIPPET="$SNIPPET" python3 - <<'PY' || status=$?
+import json, os, re, sys
+
+path = os.environ["SETTINGS"]
+want = json.loads(os.environ["SNIPPET"])
+try:
+    text = open(path, encoding="utf-8").read()
+except FileNotFoundError:
+    text = "{}"
+
+def strip(text):
+    # Comments and trailing commas, outside strings.
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1]); i = j + 1
+        elif text.startswith("//", i):
+            while i < n and text[i] != "\n":
+                i += 1
+        elif text.startswith("/*", i):
+            i = text.find("*/", i + 2); i = n if i < 0 else i + 2
+        else:
+            out.append(c); i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+plain = strip(text)
+try:
+    current = json.loads(plain or "{}")
+except json.JSONDecodeError as error:
+    print(f"settings.json doesn't parse ({error})", file=sys.stderr)
+    sys.exit(3)
+
+kept = []
+
+def merge(base, extra, where=""):
+    for key, value in extra.items():
+        if key not in base:
+            base[key] = value
+        elif isinstance(base[key], dict) and isinstance(value, dict):
+            merge(base[key], value, where + key + ".")
+        elif isinstance(base[key], list) and isinstance(value, list):
+            base[key] += [item for item in value if item not in base[key]]
+        elif base[key] != value:
+            # Anything the user already set wins, but say so.
+            kept.append(f"{where}{key} = {json.dumps(base[key])}")
+    return base
+
+merged = merge(json.loads(json.dumps(current)), want)
+for item in kept:
+    print(f"  ! kept your {item}: Epitech's setting is in this snippet", file=sys.stderr)
+if kept:
+    print(os.environ["SNIPPET"], file=sys.stderr)
+if merged == current:
+    sys.exit(0)
+if plain.strip() != text.strip() and os.environ.get("REWRITE") != "1":
+    sys.exit(4)
+if os.path.exists(path):
+    os.replace(path, path + ".bak")
+with open(path, "w", encoding="utf-8") as out:
+    json.dump(merged, out, indent=2, ensure_ascii=False)
+    out.write("\n")
+sys.exit(5)
+PY
+    case "$status" in
+        0) ok "Zed's settings already point C at Epitech" ;;
+        5) ok "Zed's settings updated (C formatter, meters as inlay hints, .h as C)" ;;
+        4)
+            if ask "Zed's settings have comments, which rewriting them drops (a .bak is kept). Rewrite?" n; then
+                REWRITE=1 SETTINGS="$settings" configure_again
+            else
+                warn "settings left alone: add this to ${settings/#$HOME/~} yourself"
+                printf '%s\n' "$SNIPPET" >&2
+            fi
+            ;;
+        *)
+            warn "couldn't edit ${settings/#$HOME/~}: add this yourself"
+            printf '%s\n' "$SNIPPET" >&2
+            ;;
+    esac
+}
+
+configure_again() {
+    export REWRITE
+    configure
+}
+
+clang_format_ok() {
+    local version
+    version="$(clang-format --version 2>/dev/null | sed -n 's/.*version \([0-9]*\).*/\1/p')"
+    [ -n "$version" ] && [ "$version" -ge 21 ]
+}
+
+check_clang_format() {
+    if clang_format_ok; then
+        ok "clang-format $(clang-format --version | sed -n 's/.*version \([0-9.]*\).*/\1/p') found"
+        return
+    fi
+    local tool=""
+    if command -v uv >/dev/null; then
+        tool="uv tool install --force clang-format"
+    elif command -v pipx >/dev/null; then
+        tool="pipx install --force clang-format"
+    fi
+    if [ -n "$tool" ] && ask "The formatter needs clang-format 21 or newer. Install it with ${tool%% *}?" y; then
+        $tool >/dev/null 2>&1 && clang_format_ok && { ok "clang-format installed"; return; }
+        warn "that didn't work: install clang-format 21 or newer, then restart Zed"
+    else
+        warn "the formatter needs clang-format 21 or newer (pip install 'clang-format>=21'); everything else works without it"
+    fi
+}
+
+main() {
+    printf '\n  %sEpitech for Zed%s\n\n' "$bold" "$reset" >&2
+    command -v curl >/dev/null || [ -n "${EPITECH_ZED_ARCHIVE:-}" ] || die "curl is required"
+    zed_dirs
+    install_extension
+    configure
+    check_clang_format
+    command -v epiclang >/dev/null || warn "epiclang not found: Banana's reports are off (hints, meters, fixes and formatting still work)"
+    printf '\n  %sRestart Zed%s, then open a .c file. The first one downloads the language server.\n\n' "$bold" "$reset" >&2
+}
+
+main "$@"

@@ -5,7 +5,7 @@
 <h1 align="center">epitech.nvim</h1>
 
 <p align="center">
-  The Epitech C Coding Style in Neovim and VS Code.
+  The Epitech C Coding Style in Neovim, VS Code and Zed.
 </p>
 
 <p align="center">
@@ -22,9 +22,9 @@ violations, and the project chores (Makefiles, headers, libmy, tests, the
 pre-delivery check) done in a command.
 
 Built for LazyVim, works with any lazy.nvim setup. Covers the Epitech C
-Coding Style v7.1. Using VS Code? The same repository has
-[an extension](#vs-code) that formats, measures and scaffolds exactly like
-the plugin.
+Coding Style v7.1. Using VS Code or Zed? The same repository has
+[an extension for each](#vs-code) that formats, measures and scaffolds
+exactly like the plugin.
 
 ```c
 int parse_args(int ac, char **av, options_t *options)    16/20 lines · 3/4 args
@@ -450,13 +450,42 @@ Makefiles), the meters, Criterion tests in the Testing view with coverage,
 check, and a getting-started walkthrough. Its README lists the commands and
 settings.
 
-Install it from the [latest release](https://github.com/cempack/epitech.nvim/releases/latest)
-(`code --install-extension epitech.vsix`), or let
-[epitech-toolkit](https://github.com/cempack/epitech-toolkit) install
-and update it. Every push to `main` that changes it publishes a new
+Install it with one line (it finds VS Code, VSCodium, Cursor and Windsurf,
+and offers clang-format 21 when yours is older), then it updates itself:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/vscode/install.sh | bash
+```
+
+[epitech-toolkit](https://github.com/cempack/epitech-toolkit) installs and
+updates it too. Every push to `main` that changes it publishes a new
 release.
 
-Both editors read the same files: `shared/rules.json` (the rules),
+## Zed
+
+[`zed/`](zed/) is the Zed extension. It runs the Epitech language server
+([`vscode/server/`](vscode/server/), the extension's code spoken over LSP)
+on Zed's own Node, so Zed gets the same Banana reports with the rule on
+hover, hints, fixes (code actions, `ctrl-.`), formatter, the function and
+depth meters as inlay hints, the snippets, and source actions to add a
+header or guard, set up `bootstrap/`, create a project, add a file to the
+Makefile, check the project or silence warnings. LSP can't ask for a macro's
+name, so C-G9 offers the suggested one (rename it with clangd).
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/zed/install.sh | bash
+```
+
+The script installs the extension, sets C's formatter, inlay hints and
+`.h` files to C in Zed's settings (keeping anything you set; it asks before
+rewriting a settings file with comments, a `.bak` is kept), and offers
+clang-format 21. The language server downloads itself from the latest
+release on first use and updates with it. Settings go under
+`"lsp": { "epitech": { "settings": { … } } }`, named like the VS Code
+extension's without the `epitech.` prefix, nested
+(`{ "hints": { "magicNumbers": false }, "diagnostics": { "command": "epiclang" } }`).
+
+All three read the same files: `shared/rules.json` (the rules),
 `shared/comment_styles.json` (header styles), `shared/naming.json` (the
 naming hint's word lists), `epitech.clang-format`,
 `snippets/` and `templates/`. The extension's tests run its formatter,

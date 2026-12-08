@@ -1,0 +1,17 @@
+id = "epitech"
+name = "Epitech"
+version = "0.1.0"
+schema_version = 1
+authors = ["Elliot Moreau"]
+description = "Epitech coding style for C: Banana reports, hints, quick fixes, the formatter, function and depth meters, headers, guards and project scaffolding"
+repository = "https://github.com/cempack/epitech.nvim"
+snippets = ["./snippets/c.json"]
+
+[language_servers.epitech]
+name = "Epitech"
+languages = ["C"]
+
+[[capabilities]]
+kind = "download_file"
+host = "github.com"
+path = ["cempack", "epitech.nvim", "releases", "download", "**"]
