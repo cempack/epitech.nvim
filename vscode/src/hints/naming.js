@@ -14,7 +14,15 @@ const enabled = (options) => options.naming.enabled;
 const lists = require(data.file("shared", "naming.json"));
 
 function hasVerb(name, verbs = lists.verbs) {
-  const words = name.toLowerCase().split("_").filter(Boolean);
+  // Empty words dropped at the ends only, like vim.split's trimempty:
+  // my__to__x keeps its inner ones.
+  const words = name.toLowerCase().split("_");
+  while (words.length > 0 && words[0] === "") {
+    words.shift();
+  }
+  while (words.length > 0 && words[words.length - 1] === "") {
+    words.pop();
+  }
   if (words[0] === "my") {
     words.shift();
   }

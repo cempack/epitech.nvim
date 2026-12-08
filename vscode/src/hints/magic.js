@@ -9,18 +9,36 @@ const id = "magic";
 const enabled = (options) => options.magic_numbers.enabled;
 
 // The value of a C number literal (12, 0x1F, 010, 0b11, 1.5f, 42UL), or undefined.
+// Like magic.lua's tonumber() calls: a digit outside the base makes the
+// whole literal unknown (parseInt would stop there: 0x3p1 isn't 3).
 function value(text) {
   const literal = text.toLowerCase().replace(/'/g, "");
   let result;
   if (literal.startsWith("0x")) {
-    result = parseInt(literal.slice(2).replace(/[ul]+$/, ""), 16);
+    const digits = literal.slice(2).replace(/[ul]+$/, "");
+    result = /^[0-9a-f]+$/.test(digits) ? parseInt(digits, 16) : NaN;
   } else if (literal.startsWith("0b")) {
-    result = parseInt(literal.slice(2).replace(/[ul]+$/, ""), 2);
+    const digits = literal.slice(2).replace(/[ul]+$/, "");
+    result = /^[01]+$/.test(digits) ? parseInt(digits, 2) : NaN;
   } else if (/^0\d+[ul]*$/.test(literal)) {
-    result = parseInt(literal.replace(/[ul]+$/, ""), 8);
+    const digits = literal.replace(/[ul]+$/, "");
+    result = /^[0-7]+$/.test(digits) ? parseInt(digits, 8) : NaN;
   } else {
     const plain = literal.replace(/[ulf]+$/, "");
-    result = /^-?[0-9.]+(e[+-]?\d+)?$/.test(plain) ? Number(plain) : NaN;
+    const hex = /^(-?)0x([0-9a-f]*)(?:\.([0-9a-f]*))?(?:p([+-]?\d+))?$/.exec(plain);
+    if (/^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/.test(plain)) {
+      result = Number(plain);
+    } else if (hex && (hex[2] || hex[3])) {
+      // A negative hex literal (-0x10, -0x1p4), which Lua's tonumber reads.
+      result = parseInt(hex[2] || "0", 16);
+      [...(hex[3] || "")].forEach((digit, i) => {
+        result += parseInt(digit, 16) / 16 ** (i + 1);
+      });
+      result *= 2 ** Number(hex[4] || 0);
+      result = hex[1] ? -result : result;
+    } else {
+      result = NaN;
+    }
   }
   return Number.isNaN(result) ? undefined : result;
 }

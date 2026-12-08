@@ -122,3 +122,26 @@ test("dedup drops what Banana reports on the same line", () => {
   assert.deepStrictEqual(hints.dedup(list, [{ line: 2, code: "C-V1" }, { line: 2, code: "C-F2" }]),
     [{ line: 3, code: "C-V1" }, { line: 2, code: "C-F2", keep: true }]);
 });
+
+test("number values and verb checks match the plugin's", { skip: !hasNvim && "needs nvim" }, () => {
+  const literals = ["0x3p1", "09", "010", "0b102", "0b101", "-0x10", "-5", "1e3", "1.5f", "0x1F", "0x1Fu", "-0x1p4",
+    "1'000", "0xG", ".5", "5.", "1e", "-1e-3", "08u", "12ULL", "0x"];
+  const names = ["my__to__x", "_get_x", "x__y", "str_to_int", "my_putstr", "__to_", "pixel"];
+  const expected = lua(`local magic, naming = require("epitech.hints.magic"), require("epitech.hints.naming")
+    local values = {}
+    for i, text in ipairs(vim.json.decode(${JSON.stringify(JSON.stringify(literals))})) do
+      values[i] = tostring(magic.value(text))
+    end
+    local verbs = {}
+    for i, name in ipairs(vim.json.decode(${JSON.stringify(JSON.stringify(names))})) do
+      verbs[i] = naming.has_verb(name, naming.verbs)
+    end
+    return { values, verbs }`);
+  const magic = require("../src/hints/magic");
+  const naming = require("../src/hints/naming");
+  assert.deepStrictEqual(literals.map((text) => {
+    const v = magic.value(text);
+    return v === undefined ? "nil" : String(v);
+  }), expected[0]);
+  assert.deepStrictEqual(names.map((name) => naming.hasVerb(name)), expected[1]);
+});
