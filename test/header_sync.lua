@@ -35,6 +35,13 @@ vim.ui.input = function(opts, on_confirm)
   on_confirm(opts.default)
 end
 local summary
+local function run_at(dir)
+  local result
+  sync.run(dir, function(value)
+    result = value
+  end)
+  return result
+end
 local function run()
   summary = nil
   sync.run(root, function(result)
@@ -122,6 +129,31 @@ sync.run(bare)
 h.assert_equal(notices[#notices], "Can't sync include/bare.h: it has no include guard (:EpitechGuard adds one)",
   "no guard")
 h.assert_equal(vim.fn.readfile(bare .. "/include/bare.h"), { "int f(void);" }, "unguarded header untouched")
+
+-- No file list (not a git repository) or a directory without a .c file
+-- (a typo): refused, the synced prototypes stay.
+local loose = vim.fn.tempname()
+vim.fn.mkdir(loose .. "/include", "p")
+vim.fn.mkdir(loose .. "/src", "p")
+loose = vim.uv.fs_realpath(loose)
+vim.fn.writefile({ "NAME = loose" }, loose .. "/Makefile")
+local guarded = { "#ifndef LOOSE_H_", "    #define LOOSE_H_", "", "int foo(void);", "", "#endif" }
+vim.fn.writefile(guarded, loose .. "/include/loose.h")
+vim.fn.writefile({ "int foo(void)", "{", "    return 0;", "}" }, loose .. "/src/foo.c")
+project.save_state(loose, { header = "include/loose.h", header_dirs = { "src" }, header_synced = { "foo" } })
+h.assert_equal(sync.collect(loose, { "src" }), nil, "no git: no list")
+h.assert_equal(run_at(loose), nil, "no git: nothing done")
+h.assert_equal(notices[#notices], "Can't sync include/loose.h: its files can't be listed (is the project in a git"
+  .. " repository?)", "no git: the user is told")
+h.assert_equal(vim.fn.readfile(loose .. "/include/loose.h"), guarded, "no git: prototypes kept")
+vim.system({ "git", "init", "-q" }, { cwd = loose }):wait()
+h.assert_equal(run_at(loose), "0 added · 0 changed · 0 removed", "with git: synced")
+project.save_state(loose, { header = "include/loose.h", header_dirs = { "scr" }, header_synced = { "foo" } })
+h.assert_equal(run_at(loose), nil, "typo: nothing done")
+h.assert_equal(notices[#notices], "Can't sync include/loose.h: no .c file in scr/", "typo: the user is told")
+h.assert_equal(vim.fn.readfile(loose .. "/include/loose.h"), guarded, "typo: prototypes kept")
+h.assert_equal(#sync.collect(loose, { "./src/" }), 1, "./src/ is src")
+vim.fn.delete(loose, "rf")
 
 require("epitech").setup()
 assert(vim.api.nvim_get_commands({ builtin = false }).EpitechSyncHeader, ":EpitechSyncHeader")

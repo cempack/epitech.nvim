@@ -41,15 +41,41 @@ function M.prototype(fn, source)
   return collapse(table.concat(parts, " ")) .. ";"
 end
 
+-- A directory as git prints the files under it: no leading ./, no trailing
+-- slash; "" for the root.
+local function clean_dir(dir)
+  dir = dir:gsub("^%./+", ""):gsub("/+$", "")
+  return dir == "." and "" or dir
+end
+
 -- { file, prototypes = { { name, text } } } for each .c file under dirs
 -- (tracked, or new and not ignored), sorted by path; static functions and
--- main left out.
+-- main left out. nil and a reason when the files can't be listed (no git) or
+-- a directory has no .c file (a typo, a missing folder): an empty list would
+-- remove every prototype the sync owns.
 function M.collect(root, dirs)
   local pathspecs = vim.tbl_map(function(dir)
-    return dir:gsub("/$", "") .. "/*.c"
+    local clean = clean_dir(dir)
+    return clean == "" and "*.c" or clean .. "/*.c"
   end, dirs)
   -- New files (from :EpitechNewFile or :EpitechMoveTo) count before git add.
-  local files = project.files(root, pathspecs, { untracked = true }) or {}
+  local files = project.files(root, pathspecs, { untracked = true })
+  if not files then
+    return nil, "its files can't be listed (is the project in a git repository?)"
+  end
+  for _, dir in ipairs(dirs) do
+    local clean = clean_dir(dir)
+    local found = clean == "" and #files > 0
+    for _, file in ipairs(files) do
+      if found then
+        break
+      end
+      found = file:sub(1, #clean + 1) == clean .. "/"
+    end
+    if not found then
+      return nil, ("no .c file in %s/"):format(clean == "" and "." or clean)
+    end
+  end
   table.sort(files)
   local result, seen = {}, {}
   for _, file in ipairs(files) do
@@ -233,7 +259,12 @@ function M.run(root, on_done)
       return on_done(nil)
     end
     local function sync(dirs)
-      local groups = M.collect(root, dirs)
+      local groups, why = M.collect(root, dirs)
+      if not groups then
+        util.notify(("Can't sync %s: %s"):format(util.relative(header_path, root) or header_path, why),
+          vim.log.levels.WARN)
+        return on_done(nil)
+      end
       local counts, reason
       local ok, err = pcall(util.edit_file, header_path, function(buf)
         if vim.api.nvim_buf_line_count(buf) <= 1 and vim.api.nvim_buf_get_lines(buf, 0, 1, false)[1] == "" then
