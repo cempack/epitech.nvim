@@ -92,6 +92,12 @@ function M.install(root, on_done)
     end,
   }, function(choice)
     if choice == "Chain" then
+      -- The rename would replace it.
+      if vim.uv.fs_stat(chained) then
+        util.notify("pre-push.local already exists: move it away, then run :EpitechHooks again",
+          vim.log.levels.WARN)
+        return on_done(nil)
+      end
       vim.uv.fs_rename(path, chained)
       write_hook(path, true)
       util.notify("Pre-push hook installed; the existing one now runs first (pre-push.local)")
@@ -124,6 +130,36 @@ function M.remove(root)
   return true
 end
 
+-- The words of a shell line made of plain words and shellescape()d ones
+-- ('it'\''s' is one word: a quote inside is written '\'').
+function M.shell_words(line)
+  local words, word, i = {}, nil, 1
+  while i <= #line do
+    local c = line:sub(i, i)
+    if c == "'" then
+      local close = line:find("'", i + 1, true) or #line + 1
+      word = (word or "") .. line:sub(i + 1, close - 1)
+      i = close + 1
+    elseif c == "\\" then
+      word = (word or "") .. line:sub(i + 1, i + 1)
+      i = i + 2
+    elseif c:match("%s") then
+      if word then
+        words[#words + 1] = word
+      end
+      word = nil
+      i = i + 1
+    else
+      word = (word or "") .. c
+      i = i + 1
+    end
+  end
+  if word then
+    words[#words + 1] = word
+  end
+  return words
+end
+
 -- Whether root's hook is the plugin's but runs an nvim or a check script
 -- that no longer exists (the plugin was reinstalled elsewhere).
 function M.stale(root)
@@ -134,11 +170,8 @@ function M.stale(root)
   end
   for _, line in ipairs(vim.fn.readfile(path)) do
     if vim.startswith(line, "exec ") then
-      local quoted = {}
-      for value in line:gmatch("'(.-)'") do
-        quoted[#quoted + 1] = value
-      end
-      return vim.fn.executable(quoted[1] or "") == 0 or vim.fn.filereadable(quoted[2] or "") == 0
+      local words = M.shell_words(line)
+      return vim.fn.executable(words[2] or "") == 0 or vim.fn.filereadable(words[6] or "") == 0
     end
   end
   return false
@@ -178,7 +211,10 @@ function M.lazygit_yaml(version)
     '  - key: "B"',
     '    context: "files"',
     '    description: "Banana check"',
-    ('    command: "nvim --clean --headless -l %s --ci ."'):format(M.script_path()),
+    -- lazygit runs the command through a shell: the path is quoted for it,
+    -- then the whole command for YAML's double quotes.
+    ('    command: "%s"'):format((("nvim --clean --headless -l %s --ci ."):format(vim.fn.shellescape(M.script_path()))
+      :gsub("[\\\"]", "\\%0"))),
     old and "    subprocess: true" or "    output: terminal",
   }
 end
@@ -316,7 +352,12 @@ function M.lazygit(remove)
     return util.notify(remove and "lazygit: no Banana check to remove" or "lazygit: the Banana check is already on B")
   end
   vim.fn.mkdir(vim.fs.dirname(path), "p")
-  if #lines > 0 then
+  -- The backup is the user's own config, from before the plugin's entry:
+  -- a later add or remove doesn't replace it with a plugin-edited one.
+  local edited = vim.tbl_contains(lines, function(line)
+    return vim.trim(line):sub(-#M.LAZYGIT_MARKER) == M.LAZYGIT_MARKER
+  end, { predicate = true })
+  if #lines > 0 and not edited then
     vim.fn.writefile(lines, path .. ".bak")
   end
   vim.fn.writefile(result, path)

@@ -81,6 +81,15 @@ h.assert_equal(hooks.remove(root), true, "removed")
 h.assert_equal(vim.fn.readfile(hook), foreign, "the foreign hook is back")
 h.assert_equal(vim.fn.filereadable(dir .. "/pre-push.local"), 0, "no leftover")
 
+-- Chaining never replaces an existing pre-push.local.
+vim.fn.writefile({ "#!/bin/sh", "exit 0" }, dir .. "/pre-push.local")
+hooks.install(root, function(result)
+  outcome = result
+end)
+h.assert_equal({ outcome, vim.fn.readfile(hook), vim.fn.readfile(dir .. "/pre-push.local") },
+  { nil, foreign, { "#!/bin/sh", "exit 0" } }, "chain refused while pre-push.local exists")
+vim.fn.delete(dir .. "/pre-push.local")
+
 answer = "Replace"
 hooks.install(root, function(result)
   outcome = result
@@ -116,14 +125,25 @@ h.assert_equal(notices, { "The epitech.nvim pre-push hook points to an old insta
 local yaml = hooks.lazygit_yaml({ 0, 51 })
 h.assert_equal(yaml, {
   "customCommands:", '  - key: "B"', '    context: "files"', '    description: "Banana check"',
-  ('    command: "nvim --clean --headless -l %s --ci ."'):format(plugin .. "/scripts/check.lua"),
+  ("    command: \"nvim --clean --headless -l '%s' --ci .\""):format(plugin .. "/scripts/check.lua"),
   "    output: terminal",
 }, "lazygit 0.51 and later")
 h.assert_equal(hooks.lazygit_yaml({ 0, 50 })[6], "    subprocess: true", "older lazygit")
 h.assert_equal(hooks.lazygit_yaml(nil)[6], "    output: terminal", "unknown version")
 
+-- A path with spaces or quotes stays one shell word, inside valid YAML.
+local script_path = hooks.script_path
+hooks.script_path = function()
+  return [[/x/My "Projects"/it's/check.lua]]
+end
+h.assert_equal(hooks.lazygit_yaml(nil)[5], [[    command: "nvim --clean --headless -l '/x/My \"Projects\"/it'\\''s/check.lua' --ci ."]],
+  "lazygit command quoted for the shell and YAML")
+h.assert_equal(hooks.shell_words([[exec '/usr/bin/nvim' --clean --headless -l '/a b/it'\''s.lua' --ci]]),
+  { "exec", "/usr/bin/nvim", "--clean", "--headless", "-l", "/a b/it's.lua", "--ci" }, "shell words")
+hooks.script_path = script_path
+
 -- :EpitechLazygit edits lazygit's config, keeping everything else.
-local command = ('    command: "nvim --clean --headless -l %s --ci ."'):format(plugin .. "/scripts/check.lua")
+local command = ("    command: \"nvim --clean --headless -l '%s' --ci .\""):format(plugin .. "/scripts/check.lua")
 local entry = { "  " .. hooks.LAZYGIT_MARKER, '  - key: "B"', '    context: "files"',
   '    description: "Banana check"', command, "    output: terminal" }
 local version = { 0, 55 }
@@ -164,6 +184,12 @@ h.assert_equal(notices, { "lazygit: B in the files panel now runs the Banana che
   .. "/config.yml)" }, ":EpitechLazygit says so")
 vim.cmd("EpitechLazygit remove")
 h.assert_equal(vim.fn.readfile(lazygit_dir .. "/config.yml"), {}, ":EpitechLazygit remove")
+-- The backup stays the user's own config across an add and a remove.
+local own = { "gui:", "  theme:", "    lightTheme: false" }
+vim.fn.writefile(own, lazygit_dir .. "/config.yml")
+vim.cmd("EpitechLazygit")
+vim.cmd("EpitechLazygit remove")
+h.assert_equal(vim.fn.readfile(lazygit_dir .. "/config.yml.bak"), own, "the backup is the user's config")
 vim.env.LG_CONFIG_FILE = nil
 vim.fn.delete(lazygit_dir, "rf")
 
