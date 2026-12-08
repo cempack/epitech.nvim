@@ -105,7 +105,14 @@ Elsewhere: `pipx install clang-format`, and epiclang from Epitech's dump.
 ## Install
 
 - With epitech-toolkit: nothing to do.
-- By hand: download `epitech.vsix` from the
+- Without it, one line (installs into every VS Code, VSCodium, Cursor or
+  Windsurf it finds, and offers clang-format 21):
+
+  ```sh
+  curl -fsSL https://raw.githubusercontent.com/cempack/epitech.nvim/main/vscode/install.sh | bash
+  ```
+
+- By hand: `epitech.vsix` from the
   [latest release](https://github.com/cempack/epitech.nvim/releases/latest),
   then `code --install-extension epitech.vsix`.
 
