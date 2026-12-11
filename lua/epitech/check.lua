@@ -46,11 +46,60 @@ function M.unwanted_pattern(file)
   end
 end
 
+-- Whether a Makefile's lines name base as its NAME or as a rule's target.
+local function builds(lines, base)
+  for _, line in ipairs(lines) do
+    local name = line:match("^%s*NAME%s*:?=%s*([^%s#]+)")
+    if name and vim.fs.basename(name) == base then
+      return true
+    end
+    -- "lib/libx.a: $(OBJ)", not "CC := epiclang".
+    local target, after = line:match("^([^%s:#=]+)[ \t]*::?(.?)")
+    if target and after ~= "=" and vim.fs.basename(target) == base then
+      return true
+    end
+  end
+  return false
+end
+
+-- C-O1 doesn't apply to a library the subject hands out and asks to push
+-- (organized's libshell/libshell.a): a committed .a or .so that no Makefile
+-- builds. One builds it when it sits in the library's folder
+-- (lib/my/Makefile makes lib/my/libmy.a), or names it as its NAME or a
+-- target. makefiles maps each tracked Makefile's path to its lines; without
+-- it, no library is exempt.
+function M.provided(file, makefiles)
+  if not makefiles or not (file:match("%.a$") or file:match("%.so$")) then
+    return false
+  end
+  local dir, base = vim.fs.dirname(file), vim.fs.basename(file)
+  for path, lines in pairs(makefiles) do
+    if vim.fs.dirname(path) == dir or builds(lines, base) then
+      return false
+    end
+  end
+  return true
+end
+
+-- The tracked Makefiles' lines, by path, for M.provided.
+function M.makefiles(root, files)
+  local result = {}
+  for _, file in ipairs(files) do
+    if vim.fs.basename(file) == "Makefile" then
+      result[file] = util.read_lines(root .. "/" .. file)
+    end
+  end
+  return result
+end
+
 -- Repository entries for the tracked files: C-O1, C-O2 and C-O4.
-function M.repository(files)
+function M.repository(files, makefiles)
   local result = {}
   for _, file in ipairs(files) do
     local unwanted = M.unwanted_pattern(file)
+    if unwanted and M.provided(file, makefiles) then
+      unwanted = nil
+    end
     local extension = file:match("%.([^./]+)$")
     if unwanted then
       result[#result + 1] = entry(file, 1, 1, "major", "C-O1", "compiled or temporary file in the repository")
@@ -234,7 +283,7 @@ function M.run(root, on_done)
   end, files)
 
   local function finish(banana_entries, banana_ran)
-    local entries = M.repository(files)
+    local entries = M.repository(files, M.makefiles(root, files))
     vim.list_extend(entries, banana_entries)
     if config.options.hints.enabled then
       for _, file in ipairs(sources) do
@@ -318,9 +367,12 @@ end
 function M.untrack(root, on_done)
   root = root or project.root(0)
   on_done = on_done or function() end
+  local tracked = project.files(root, {}) or {}
+  local makefiles = M.makefiles(root, tracked)
+  -- A provided library stays: the subject asks for it to be pushed.
   local files = vim.tbl_filter(function(file)
-    return M.unwanted_pattern(file) ~= nil
-  end, project.files(root, {}) or {})
+    return M.unwanted_pattern(file) ~= nil and not M.provided(file, makefiles)
+  end, tracked)
   if #files == 0 then
     util.notify("No compiled or temporary file is tracked")
     return on_done(false)

@@ -194,6 +194,26 @@ test("update: versions and releases", () => {
   fs.rmSync(home, { recursive: true });
 });
 
+test("a library no Makefile builds escapes C-O1, as in the plugin", { skip: !hasNvim }, () => {
+  const check = require("../src/check");
+  const files = ["Makefile", "lib/my/Makefile", "lib/my/libmy.a", "libshell/libshell.a", "out/libnamed.a",
+    "vendor/libgiven.so", "libroot.a"];
+  const makefiles = {
+    "Makefile": ["NAME = organized", "CC := epiclang", "out/libnamed.a: $(OBJ)", "$(NAME): $(OBJ)"],
+    "lib/my/Makefile": ["NAME = libmy.a"],
+  };
+  const js = check.repository(files, makefiles).map((e) => `${e.file} ${e.code}`);
+  const reference = lua(`local check = require("epitech.check")
+    local out = {}
+    for _, e in ipairs(check.repository(${JSON.stringify(files).replace(/^\[/, "{").replace(/\]$/, "}")}, {
+      ["Makefile"] = { "NAME = organized", "CC := epiclang", "out/libnamed.a: $(OBJ)", "$(NAME): $(OBJ)" },
+      ["lib/my/Makefile"] = { "NAME = libmy.a" },
+    })) do out[#out + 1] = e.path .. " " .. e.code end
+    return out`);
+  assert.deepStrictEqual(js, reference);
+  assert.deepStrictEqual(js, ["lib/my/libmy.a C-O1", "out/libnamed.a C-O1", "libroot.a C-O1"]);
+});
+
 test("the project check skips tracked files deleted from disk", async () => {
   await parser.init();
   const check = require("../src/check");

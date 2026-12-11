@@ -140,6 +140,21 @@ h.assert_equal(vim.tbl_map(check.format_entry, check.repository({
   "src/Main.c:1:1: [Minor] Main.c isn't snake_case (C-O4)",
 }, "Makefiles in subdirectories")
 
+-- C-O1: a library no Makefile builds is the subject's (organized's
+-- libshell.a) and stays; one the project builds is still reported.
+local library_files = { "Makefile", "lib/my/Makefile", "lib/my/libmy.a", "libshell/libshell.a", "out/libnamed.a",
+  "vendor/libgiven.so", "libroot.a" }
+local library_makefiles = {
+  ["Makefile"] = { "NAME = organized", "CC := epiclang", "out/libnamed.a: $(OBJ)", "$(NAME): $(OBJ)" },
+  ["lib/my/Makefile"] = { "NAME = libmy.a" },
+}
+h.assert_equal(vim.tbl_map(check.format_entry, check.repository(library_files, library_makefiles)), {
+  "lib/my/libmy.a:1:1: [Major] compiled or temporary file in the repository (C-O1)",
+  "out/libnamed.a:1:1: [Major] compiled or temporary file in the repository (C-O1)",
+  "libroot.a:1:1: [Major] compiled or temporary file in the repository (C-O1)",
+}, "provided libraries")
+h.assert_equal(#check.repository({ "libshell/libshell.a" }), 1, "no Makefiles given: nothing is exempt")
+
 vim.fn.chdir("/")
 cleanup()
 print("Epitech project check tests passed")

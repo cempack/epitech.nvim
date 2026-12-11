@@ -333,7 +333,9 @@ build is cleaned up afterwards (`make fclean`), as `tests_run` does.
 **`<leader>cB`** (`:EpitechCheck`) checks the whole project: Banana on every
 tracked file, the hints, the Makefile, and the repository rules (tracked
 `.o`, `vgcore.*`, `*.gcda`, `*~`… for C-O1, `.cpp` files, file names that
-aren't snake_case). Sorted by severity:
+aren't snake_case). A library no Makefile builds, like the `libshell.a` a
+subject hands out and asks you to push, isn't reported, and `untrack` leaves
+it. Sorted by severity:
 `Epitech check: 0 fatal · 3 major · 5 minor · 2 info · 4 hints`.
 `:EpitechCheck untrack` removes the build products from git and adds them to
 `.gitignore`. Headless, for CI:

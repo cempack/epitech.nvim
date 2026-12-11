@@ -708,7 +708,10 @@ async function checkProject(tree, statusItem, diagnostics) {
 
 async function untrack() {
   const root = workspaceRoot();
-  const files = (project.files(root, []) || []).filter((file) => check.unwantedPattern(file));
+  const tracked = project.files(root, []) || [];
+  const makefiles = check.makefilesOf(root, tracked);
+  // A provided library stays: the subject asks for it to be pushed.
+  const files = tracked.filter((file) => check.unwantedPattern(file) && !check.provided(file, makefiles));
   if (files.length === 0) {
     vscode.window.showInformationMessage("No compiled or temporary file is tracked (C-O1)");
     return;

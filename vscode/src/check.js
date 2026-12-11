@@ -26,12 +26,59 @@ function unwantedPattern(file) {
   return UNWANTED.find((pattern) => globMatch(pattern, path.basename(file)));
 }
 
+// Whether a Makefile's lines name base as its NAME or as a rule's target.
+function builds(lines, base) {
+  for (const line of lines) {
+    const name = (line.match(/^\s*NAME\s*:?=\s*([^\s#]+)/) || [])[1];
+    if (name && path.posix.basename(name) === base) {
+      return true;
+    }
+    // "lib/libx.a: $(OBJ)", not "CC := epiclang".
+    const rule = line.match(/^([^\s:#=]+)[ \t]*::?(.?)/);
+    if (rule && rule[2] !== "=" && path.posix.basename(rule[1]) === base) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// C-O1 doesn't apply to a library the subject hands out and asks to push
+// (organized's libshell/libshell.a): a committed .a or .so that no Makefile
+// builds. One builds it when it sits in the library's folder
+// (lib/my/Makefile makes lib/my/libmy.a), or names it as its NAME or a
+// target. makefiles maps each tracked Makefile's path to its lines; without
+// it, no library is exempt.
+function provided(file, makefiles) {
+  if (!makefiles || !/\.(a|so)$/.test(file)) {
+    return false;
+  }
+  const dir = path.posix.dirname(file);
+  const base = path.posix.basename(file);
+  return !Object.entries(makefiles).some(([mk, lines]) => path.posix.dirname(mk) === dir || builds(lines, base));
+}
+
+// The tracked Makefiles' lines, by path, for provided().
+function makefilesOf(root, files) {
+  const result = {};
+  for (const file of files.filter((f) => path.posix.basename(f) === "Makefile")) {
+    try {
+      result[file] = fs.readFileSync(path.join(root, file), "utf8").split("\n");
+    } catch {
+      result[file] = [];
+    }
+  }
+  return result;
+}
+
 // Repository entries for the tracked files (relative paths): C-O1, C-O2, C-O4.
-function repository(files) {
+function repository(files, makefiles) {
   const result = [];
   const entry = (file, level, code, message) => ({ file, line: 0, column: 0, level, code, message });
   for (const file of files) {
-    const unwanted = unwantedPattern(file);
+    let unwanted = unwantedPattern(file);
+    if (unwanted && provided(file, makefiles)) {
+      unwanted = undefined;
+    }
     const extension = (file.match(/\.([^./]+)$/) || [])[1];
     if (unwanted) {
       result.push(entry(file, "major", "C-O1", "compiled or temporary file in the repository"));
@@ -86,7 +133,8 @@ async function run(root, options = {}) {
     }
   };
   const sources = tracked.filter((file) => /\.[ch]$/.test(file) && onDisk(file));
-  const entries = repository(tracked).map((entry) => ({ ...entry, file: path.join(root, entry.file) }));
+  const entries = repository(tracked, makefilesOf(root, tracked))
+    .map((entry) => ({ ...entry, file: path.join(root, entry.file) }));
   let bananaMissing = false;
   let done = 0;
   const queue = sources.slice();
@@ -148,4 +196,4 @@ async function run(root, options = {}) {
   return { entries, ...title(entries), bananaMissing };
 }
 
-module.exports = { UNWANTED, unwantedPattern, repository, sort, title, run };
+module.exports = { UNWANTED, unwantedPattern, provided, makefilesOf, repository, sort, title, run };
